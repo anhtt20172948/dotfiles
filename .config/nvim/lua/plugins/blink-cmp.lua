@@ -210,7 +210,7 @@ return {
 			accept = {
 				auto_brackets = {
 					enabled = true,
-					default_brackets = { ";", "" },
+					default_brackets = { "", "" },
 					override_brackets_for_filetypes = {
 						markdown = { ";", "" },
 					},
@@ -315,8 +315,8 @@ return {
 			["<C-p>"] = { "select_prev", "fallback" },
 			["<C-n>"] = { "select_next", "fallback" },
 
-			["<S-k>"] = { "scroll_documentation_up", "fallback" },
-			["<S-j>"] = { "scroll_documentation_down", "fallback" },
+			["<C-b>"] = { "scroll_documentation_up", "fallback" },
+			["<C-f>"] = { "scroll_documentation_down", "fallback" },
 			["<CR>"] = { "accept", "fallback" },
 
 			-- ["<C-space>"] = { "show", "show_documentation", "hide_documentation" },
