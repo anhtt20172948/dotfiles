@@ -115,14 +115,25 @@ target=${positionals[0]}
 
 # Resolve to an absolute host path LEXICALLY (no cd/stat), so a root-owned,
 # unreadable parent does not block us. Strip trailing slashes first.
+[ -n "$target" ] || die "refusing an empty path"
 while [ "${#target}" -gt 1 ] && [ "${target%/}" != "$target" ]; do target=${target%/}; done
 case "$target" in
   /*) abs=$target ;;
   *)  abs="$PWD/$target" ;;
 esac
 [ "$abs" != "/" ] || die "refusing to operate on /"
-parent=$(dirname "$abs")
-leaf=$(basename "$abs")
+# Split with parameter expansion, not dirname/basename in $(...): command
+# substitution strips trailing newlines, so a name made only of newlines would
+# become an empty leaf and select the mounted directory itself.
+parent=${abs%/*}
+[ -n "$parent" ] || parent=/
+leaf=${abs##*/}
+[ -n "$leaf" ] || die "refusing a path with no final name: $abs"
+# A leaf of "." selects the mounted directory itself (host root for "/.");
+# ".." climbs out of it (from a mounted /tmp to the container root).
+case "$leaf" in
+  .|..) die "refusing path ending in '$leaf': $abs" ;;
+esac
 
 case "$op" in
   mkdir|mkfile|rm) ;;
