@@ -1,17 +1,20 @@
 #!/usr/bin/env bash
 # drf must never reach docker for a path that selects the mounted directory
-# itself ("/.", an empty operand, a newline-only name under "/") or climbs out of
-# it (a last part of ".."): with "/" mounted that is chown/chmod -R on the host root.
+# itself ("/." or an empty operand) or climbs out of it (a last part of ".."):
+# with "/" mounted that is chown/chmod -R on the host root. A name made only of
+# newlines is a real leaf and must reach docker with its exact bytes.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 DRF="$ROOT/.local/bin/drf"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/bin"
-# Stand-in for docker: records its arguments (log path passed as data), runs nothing.
+# Stand-in for docker: appends each argument NUL-terminated, then a "--call--"
+# record, so argument boundaries survive. Log path passed as data; runs nothing.
 cat >"$tmp/bin/docker" <<'EOF'
 #!/bin/sh
-printf '%s\n' "$*" >>"$DRF_TEST_LOG"
+for a in "$@"; do printf '%s\0' "$a" >>"$DRF_TEST_LOG"; done
+printf -- '--call--\0' >>"$DRF_TEST_LOG"
 EOF
 chmod +x "$tmp/bin/docker"
 export DRF_TEST_LOG="$tmp/docker.calls"
@@ -32,17 +35,23 @@ for path in / /. /.. /tmp/.. /tmp/. /tmp/x/../.. /./ ""; do
 done
 [ ! -e "$DRF_TEST_LOG" ] || { echo "FAIL: docker was invoked:" >&2; cat "$DRF_TEST_LOG" >&2; fail=1; }
 
-# A normal path reaches docker with its parent mounted and its leaf passed.
-"$DRF" chmod --mode 0755 --yes /tmp/drf-test-ok >/dev/null
-grep -q -- '-v /tmp:/work -e DRF_LEAF=drf-test-ok ' "$DRF_TEST_LOG" || { echo "FAIL: valid path did not reach docker with the right target" >&2; fail=1; }
-# A name directly under / mounts / but targets a real leaf.
-: >"$DRF_TEST_LOG"
-"$DRF" chmod --mode 0755 --yes /opt >/dev/null
-grep -q -- '-v /:/work -e DRF_LEAF=opt ' "$DRF_TEST_LOG" || { echo "FAIL: /opt did not map to parent / leaf opt" >&2; fail=1; }
-# A name made only of newlines is a real leaf: its exact bytes must reach docker,
-# never an empty leaf (which would select the mounted / itself).
-: >"$DRF_TEST_LOG"
-"$DRF" chmod --mode 0755 --yes "/$nl" >/dev/null
-grep -q -- "^ -e DRF_OWNER= -e DRF_MODE=0755" "$DRF_TEST_LOG" || { echo "FAIL: newline-only leaf lost its bytes" >&2; fail=1; }
+# Run drf and require exactly one docker call with this mount and leaf.
+expect_target() { # mount, leaf, drf arguments
+	local mount=$1 leaf=$2; shift 2
+	local -a rec=()
+	: >"$DRF_TEST_LOG"
+	"$DRF" "$@" >/dev/null
+	mapfile -d '' rec <"$DRF_TEST_LOG"
+	# run --rm -v MOUNT:/work -e DRF_LEAF=LEAF ... --call--
+	if [ "${rec[3]-}" != "$mount:/work" ] || [ "${rec[5]-}" != "DRF_LEAF=$leaf" ] ||
+		[ "$(printf '%s\0' "${rec[@]}" | tr -cd '\0' | wc -c)" != "${#rec[@]}" ] ||
+		[ "${rec[-1]}" != "--call--" ] || [ "$(printf '%s\n' "${rec[@]}" | grep -c -x -- '--call--')" != 1 ]; then
+		echo "FAIL: drf $* -> mount '${rec[3]-}' leaf '${rec[5]-}', wanted '$mount:/work' 'DRF_LEAF=$leaf'" >&2
+		fail=1
+	fi
+}
+expect_target /tmp drf-test-ok chmod --mode 0755 --yes /tmp/drf-test-ok
+expect_target / opt chmod --mode 0755 --yes /opt
+expect_target / "$nl" chmod --mode 0755 --yes "/$nl"
 [ "$fail" = 0 ] && echo "drf_test: ok"
 exit "$fail"
