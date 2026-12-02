@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SQLite opens in Harlequin; tabular previews remain on duckdb.
+# SQLite opens in lazysql; Harlequin stays bound and previews remain on duckdb.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd -P)
 
@@ -23,9 +23,13 @@ require(
     "database opener must pass file paths to fullscreen Harlequin",
 )
 require(
+    config["opener"].get("browse") == [{"run": "lazysql %s", "block": True}],
+    "browse opener must pass selected file paths to fullscreen lazysql",
+)
+require(
     config.get("open", {}).get("prepend_rules")
-    == [{"url": "*.{db,sqlite,sqlite3}", "use": "database"}],
-    "only db/sqlite/sqlite3 should open in Harlequin ahead of default rules",
+    == [{"url": "*.{db,sqlite,sqlite3}", "use": "browse"}],
+    "only db/sqlite/sqlite3 should open in lazysql ahead of default rules",
 )
 bindings = [entry for entry in keymap["mgr"]["prepend_keymap"] if entry["on"] == ["g", "h"]]
 require(
