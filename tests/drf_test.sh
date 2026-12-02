@@ -28,25 +28,38 @@ run_bad() { # description, then drf arguments
 	local desc=$1; shift
 	if "$DRF" "$@" >/dev/null 2>&1; then echo "FAIL: drf $desc succeeded" >&2; fail=1; fi
 }
-for path in / /. /.. /tmp/.. /tmp/. /tmp/x/../.. /./ ""; do
+for path in / /. /.. /tmp/.. /tmp/. /tmp/x/../.. /./; do
 	run_bad "chown -R $path" chown -R --owner 0:0 --yes "$path"
 	run_bad "chmod -R $path" chmod -R --mode 0777 --yes "$path"
 	run_bad "rm -r $path" rm -r --yes "$path"
 done
+# An empty operand is resolved against the working directory: run it from / so
+# the unguarded result would be the mounted host root.
+cd /
+run_bad "chown -R empty operand" chown -R --owner 0:0 --yes ""
+run_bad "chmod -R empty operand" chmod -R --mode 0777 --yes ""
+run_bad "rm -r empty operand" rm -r --yes ""
+cd "$tmp"
 [ ! -e "$DRF_TEST_LOG" ] || { echo "FAIL: docker was invoked:" >&2; cat "$DRF_TEST_LOG" >&2; fail=1; }
 
 # Run drf and require exactly one docker call with this mount and leaf.
+# Bash 3.2 (stock macOS): no mapfile, no negative indices.
 expect_target() { # mount, leaf, drf arguments
 	local mount=$1 leaf=$2; shift 2
-	local -a rec=()
+	local n=0 calls=0 rec_mount="" rec_leaf="" last="" r
 	: >"$DRF_TEST_LOG"
 	"$DRF" "$@" >/dev/null
-	mapfile -d '' rec <"$DRF_TEST_LOG"
-	# run --rm -v MOUNT:/work -e DRF_LEAF=LEAF ... --call--
-	if [ "${rec[3]-}" != "$mount:/work" ] || [ "${rec[5]-}" != "DRF_LEAF=$leaf" ] ||
-		[ "$(printf '%s\0' "${rec[@]}" | tr -cd '\0' | wc -c)" != "${#rec[@]}" ] ||
-		[ "${rec[-1]}" != "--call--" ] || [ "$(printf '%s\n' "${rec[@]}" | grep -c -x -- '--call--')" != 1 ]; then
-		echo "FAIL: drf $* -> mount '${rec[3]-}' leaf '${rec[5]-}', wanted '$mount:/work' 'DRF_LEAF=$leaf'" >&2
+	# record layout: run --rm -v MOUNT:/work -e DRF_LEAF=LEAF ... --call--
+	while IFS= read -r -d '' r; do
+		[ "$n" = 3 ] && rec_mount=$r
+		[ "$n" = 5 ] && rec_leaf=$r
+		[ "$r" = "--call--" ] && calls=$((calls + 1))
+		last=$r
+		n=$((n + 1))
+	done <"$DRF_TEST_LOG"
+	if [ "$rec_mount" != "$mount:/work" ] || [ "$rec_leaf" != "DRF_LEAF=$leaf" ] ||
+		[ "$calls" != 1 ] || [ "$last" != "--call--" ]; then
+		echo "FAIL: drf $* -> mount '$rec_mount' leaf '$rec_leaf' calls $calls, wanted '$mount:/work' 'DRF_LEAF=$leaf' once" >&2
 		fail=1
 	fi
 }
