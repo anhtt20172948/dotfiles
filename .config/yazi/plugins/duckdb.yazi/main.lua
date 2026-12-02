@@ -53,8 +53,14 @@ local function add_queries_to_table(target_table, queries)
 	end
 end
 
+-- File names reach DuckDB inside SQL string literals; an unescaped ' lets a
+-- crafted name end the literal and append statements (e.g. COPY ... TO).
+local function sql_quote(value)
+	return "'" .. tostring(value):gsub("'", "''") .. "'"
+end
+
 local function generate_data_source_string(target, file_type)
-	local url_string = "'" .. tostring(target) .. "'"
+	local url_string = sql_quote(target)
 	if file_type == "excel" then
 		return string.format("st_read(%s)", url_string)
 	elseif file_type == "text" then
@@ -674,7 +680,7 @@ local function create_cache(job, mode, file_type, limit)
 	local target = tostring(cache_url)
 
 	local base_query = generate_preload_query(job, mode, file_type, limit)
-	local query = string.format("COPY (%s) TO '%s' (FORMAT 'parquet');", base_query, target)
+	local query = string.format("COPY (%s) TO %s (FORMAT 'parquet');", base_query, sql_quote(target))
 	local output = run_query(job, query, nil, file_type)
 	if output then
 		ya.dbg("stdout: " .. tostring(output.stdout))
@@ -719,7 +725,7 @@ local function is_plain_text(job, file_type)
 	local query = {
 		".mode csv",
 		".headers off",
-		string.format("select count(column_name) from (describe from read_csv('%s'));", tostring(job.file.url)),
+		string.format("select count(column_name) from (describe from read_csv(%s));", sql_quote(job.file.url)),
 	}
 	local output = run_query(job, query, nil, file_type)
 	local result = (output and output.stdout == "1\r\n")
