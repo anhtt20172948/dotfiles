@@ -123,6 +123,11 @@ esac
 [ "$abs" != "/" ] || die "refusing to operate on /"
 parent=$(dirname "$abs")
 leaf=$(basename "$abs")
+# basename of "/." or "/tmp/.." is "." or "..": mounting the parent and acting on
+# that leaf would hit the host root or a directory above the one named.
+case "$leaf" in
+  .|..) die "refusing path ending in '$leaf': $abs" ;;
+esac
 
 case "$op" in
   mkdir|mkfile|rm) ;;
