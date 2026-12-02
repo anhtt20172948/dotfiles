@@ -40,6 +40,11 @@ on   = ["g", "u"]
 run  = "plugin duckdb -- -ui"
 desc = "Open with duckdb ui"
 
+[[mgr.prepend_keymap]]
+on   = ["g", "h"]
+run  = "shell --block -- harlequin %h"
+desc = "Open with harlequin"
+
 # Rows scroll with Yazi's default J/K (K at the top of a file also toggles the view).
 # M switches between standard and summarized from anywhere in the file.
 [[mgr.prepend_keymap]]
