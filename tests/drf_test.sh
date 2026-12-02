@@ -6,7 +6,10 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 DRF="$ROOT/.local/bin/drf"
-tmp=$(cd "$(mktemp -d)" && pwd)  # absolute: the test later cds to /
+tmp=$(mktemp -d)
+# Absolute without cd: a failed mktemp must abort here (set -e), never register
+# the caller's directory for the recursive cleanup below. The test later cds to /.
+case "$tmp" in /*) ;; *) tmp="$PWD/$tmp" ;; esac
 trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/bin"
 # Stand-in for docker: appends each argument NUL-terminated, then a "--call--"
