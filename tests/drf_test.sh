@@ -6,7 +6,7 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 DRF="$ROOT/.local/bin/drf"
-tmp=$(mktemp -d)
+tmp=$(cd "$(mktemp -d)" && pwd)  # absolute: the test later cds to /
 trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/bin"
 # Stand-in for docker: appends each argument NUL-terminated, then a "--call--"
