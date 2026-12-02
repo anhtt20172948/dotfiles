@@ -2,9 +2,10 @@
 edit = [{ run = 'nvim %s', block = true }]
 play = [{ run = 'vlc %s', block = false }]
 database = [{ run = 'harlequin %s', block = true }]
+browse = [{ run = 'lazysql %s', block = true }]
 
 [open]
-prepend_rules = [{ url = "*.{db,sqlite,sqlite3}", use = "database" }]
+prepend_rules = [{ url = "*.{db,sqlite,sqlite3}", use = "browse" }]
 
 [preview]
 max_width = 3000
