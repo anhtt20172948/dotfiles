@@ -50,7 +50,7 @@ workstation to keep in mind when comparing:
   loaded and the render needs no plugin downloads.
 - The tape dismisses the update notice lazy.nvim shows for plugins the lockfile
   keeps behind upstream, and never enters Insert mode in Neovim: that would load
-  Supermaven, which registers the machine with its service.
+  the completion plugins, which can register the machine with their services.
 
 ## Running it
 
