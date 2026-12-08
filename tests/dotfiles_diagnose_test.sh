@@ -87,7 +87,7 @@ palette_file() {
 
 # --- arguments ---------------------------------------------------------------
 new_home args
-diagnose --help | grep -q -- '--json' || fail '--help must document --json'
+grep -q -- '--json' <<<"$(diagnose --help)" || fail '--help must document --json'
 status=0
 diagnose --bogus >/dev/null 2>&1 || status=$?
 [ "$status" = 2 ] || fail "unknown argument must exit 2, got $status"
