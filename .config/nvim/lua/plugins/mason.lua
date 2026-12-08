@@ -43,6 +43,8 @@ return {
 				"json-lsp",
 				"lua-language-server",
 				"pyright",
+				-- Rust language server.
+				"rust-analyzer",
 				-- C/C++ and Python tools are managed separately.
 				-- "clangd", -- installed manually
 				-- "clang-format", -- installed manually
