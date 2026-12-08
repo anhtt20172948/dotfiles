@@ -21,9 +21,10 @@ assert(not noice.cond(), "headless Neovim must keep the native message UI")
 assert(noice.opts.views.mini.win_options.winblend == 0)
 assert(vim.tbl_contains(require("plugins.blink-cmp").event, "CmdlineEnter"), "first command must load Blink")
 local blink = require("plugins.blink-cmp").opts(nil, {})
+assert(blink.sources.providers.lsp.kind == nil, "Blink providers must not contain the unsupported kind field")
 assert(
-	blink.sources.providers.supermaven.kind == nil and blink.sources.providers.lsp.kind == nil,
-	"Blink providers must not contain the unsupported kind field"
+	vim.deep_equal(blink.sources.default, { "lsp", "path", "snippets", "buffer", "dadbod" }),
+	"Blink default sources changed"
 )
 if vim.env.NVIM_UI_PLUGIN_RTP then
 	vim.opt.rtp:prepend(vim.env.NVIM_UI_PLUGIN_RTP .. "/blink.cmp")

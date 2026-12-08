@@ -11,7 +11,7 @@ return {
 	{ "folke/persistence.nvim", enabled = false },
 
 	-- Retired completion / copilot stack: kept installed but OFF.
-	-- The active completion stack is blink.cmp + supermaven.
+	-- The active completion stack is blink.cmp.
 	{ "github/copilot.vim", enabled = false },
 	{ "hrsh7th/nvim-cmp", enabled = false },
 	{ "hrsh7th/cmp-nvim-lsp", enabled = false },

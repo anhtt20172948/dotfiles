@@ -189,8 +189,7 @@ return {
 			mode = "n",
 		},
 		{
-			-- treehouse worktree + a new AI session in it. Not <leader>at:
-			-- supermaven already owns that key.
+			-- treehouse worktree + a new AI session in it.
 			"<leader>aW",
 			function()
 				require("customize.aiterm_flow").worktree()

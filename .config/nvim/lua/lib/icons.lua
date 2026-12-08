@@ -206,7 +206,6 @@ local icons = {
 		Boolean = "",
 		Number = "",
 		Null = "󰟢",
-		Supermaven = "",
 		String = "󰉿",
 		Calendar = "",
 		Watch = "󰥔",

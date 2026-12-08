@@ -19,7 +19,8 @@ Sleep 6s
 # Dismiss the update notice lazy.nvim's checker shows for any plugin the
 # lockfile keeps behind upstream (<leader>un). The first <leader> only loads
 # which-key, which then pops up on the next one. Neovim never enters Insert
-# mode here: that would start Supermaven, which registers the machine online.
+# mode here: that would load the completion plugins, which can register the
+# machine online.
 Type " "
 Sleep 1s
 Escape

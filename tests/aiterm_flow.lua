@@ -143,7 +143,18 @@ vim.fn.executable = real_executable
 test("doctor lists every tool, skill and the gate remote", function()
 	reset({ git_root = "/work/repo" })
 	local text = table.concat(flow.doctor_lines(), "\n")
-	for _, want in ipairs({ "treehouse", "no-mistakes", "gnhf", "gh", "firstmate", "ai-workflow.sh", "skill gh-axi", "skill chrome-devtools-axi", "skill lavish", "remote no-mistakes" }) do
+	for _, want in ipairs({
+		"treehouse",
+		"no-mistakes",
+		"gnhf",
+		"gh",
+		"firstmate",
+		"ai-workflow.sh",
+		"skill gh-axi",
+		"skill chrome-devtools-axi",
+		"skill lavish",
+		"remote no-mistakes",
+	}) do
 		assert(text:find(want, 1, true), "doctor missing " .. want)
 	end
 	assert(text:find("-> no-mistakes init", 1, true), "doctor must hint init when remote missing")
@@ -158,7 +169,6 @@ test("plugin spec binds the flow keys", function()
 	for _, want in ipairs({ "<leader>ap", "<leader>aP", "<leader>ag", "<leader>aW", "<leader>aF", "<leader>aR" }) do
 		assert(keys[want], "missing key " .. want)
 	end
-	assert(not keys["<leader>at"], "<leader>at belongs to supermaven")
 end)
 
 print("aiterm flow: OK")

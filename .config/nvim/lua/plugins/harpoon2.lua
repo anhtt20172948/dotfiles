@@ -28,7 +28,7 @@ local function pick()
 end
 
 local keys = {
-	-- NOTE: <leader>a is the AI (supermaven) prefix, so harpoon add lives on <leader>H.
+	-- NOTE: <leader>a is the AI prefix, so harpoon add lives on <leader>H.
 	{
 		"<leader>H",
 		function()
