@@ -50,6 +50,11 @@ vim.lsp.config("pyright", {
 	capabilities = capabilities,
 })
 
+vim.lsp.enable("rust_analyzer")
+vim.lsp.config("rust_analyzer", {
+	capabilities = capabilities,
+})
+
 vim.lsp.enable("clangd")
 vim.lsp.config("clangd", {
 	cmd = {

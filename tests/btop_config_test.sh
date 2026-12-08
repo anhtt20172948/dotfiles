@@ -36,7 +36,7 @@ tmux -L "$SOCK" -f /dev/null new-session -d -s t -x 160 -y 50 \
 
 # Wait for the first frame, then quit and wait for btop to exit (which ends the session).
 for _ in $(seq 100); do
-	tmux -L "$SOCK" capture-pane -p -t t 2>/dev/null | grep -q 'cpu' && break
+	grep -q 'cpu' <<<"$(tmux -L "$SOCK" capture-pane -p -t t 2>/dev/null)" && break
 	sleep 0.1
 done
 tmux -L "$SOCK" send-keys -t t q

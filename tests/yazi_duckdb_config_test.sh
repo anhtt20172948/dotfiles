@@ -8,7 +8,7 @@ CFG="$ROOT/.config/yazi"
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
 # Previewers and preloaders for duckdb must not claim json.
-if grep -E '^url *= *".*duckdb|^url *= *"\*\.\{csv' "$CFG/yazi.toml" | grep -q json; then
+if grep -q json <<<"$(grep -E '^url *= *".*duckdb|^url *= *"\*\.\{csv' "$CFG/yazi.toml")"; then
 	fail "json is routed to duckdb in yazi.toml"
 fi
 
@@ -18,7 +18,7 @@ for opt in 'mode = "standard"' 'row_id = "dynamic"' 'cache_size = 1000' \
 done
 
 # Yazi 26 parses a bare leading `-` as a flag, so plugin args need `--`.
-if grep -E 'plugin duckdb +[-+]' "$CFG/keymap.toml" | grep -v -- '-- ' | grep -q .; then
+if grep -q . <<<"$(grep -E 'plugin duckdb +[-+]' "$CFG/keymap.toml" | grep -v -- '-- ')"; then
 	fail "duckdb keymap passes a - or + arg without --"
 fi
 for key in '"<A-h>"' '"<A-l>"' '"M"'; do

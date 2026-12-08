@@ -47,7 +47,7 @@ screen() { tmux -S "$SOCKET" capture-pane -p -t picker; }
 # Poll the pane: the launcher and fzf start asynchronously.
 wait_for() {
   local pattern=$1 limit=$2 waited=0
-  until screen | grep -Fq -- "$pattern"; do
+  until grep -Fq -- "$pattern" <<<"$(screen)"; do
     ((waited < limit * 10)) || fail "timed out waiting for '$pattern'"
     sleep 0.1; waited=$((waited + 1))
   done
@@ -65,9 +65,9 @@ launch() {
 launch
 wait_for 'Agent ›' 5
 SECONDS=0
-screen | grep -Fq 'Quota …' || fail 'quota placeholder missing'
-screen | grep -Eq ' claude +│' || fail 'claude row missing while quota loads'
-screen | grep -Eq ' codex +│' || fail 'codex row missing while quota loads'
+grep -Fq 'Quota …' <<<"$(screen)" || fail 'quota placeholder missing'
+grep -Eq ' claude +│' <<<"$(screen)" || fail 'claude row missing while quota loads'
+grep -Eq ' codex +│' <<<"$(screen)" || fail 'codex row missing while quota loads'
 tmux -S "$SOCKET" send-keys -t picker Enter
 wait_for 'Session ›' 2
 [[ $SECONDS -lt 3 ]] || fail 'Agent picker waited for quota'
@@ -79,7 +79,7 @@ for _ in $(seq 50); do [[ -s $TMP/exit ]] && break; sleep 0.1; done
 # agent with more headroom, which Enter then launches.
 launch
 wait_for 'codex 80% left' 8
-screen | grep -Fq 'claude 20% left' || fail 'claude quota missing'
+grep -Fq 'claude 20% left' <<<"$(screen)" || fail 'claude quota missing'
 tmux -S "$SOCKET" send-keys -t picker Enter
 wait_for 'Session ›' 3
 tmux -S "$SOCKET" send-keys -t picker Enter   # New session

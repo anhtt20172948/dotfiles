@@ -295,9 +295,10 @@ install_tool() {
             return $? ;;
     esac
     if [[ $asset == *linux-gnu* || $name == neovim ]]; then
-        "$engine" exec "$container" sh -c 'ldd --version 2>&1' | grep -Eqi 'glibc|GNU libc' || {
+        if ! source=$("$engine" exec "$container" sh -c 'ldd --version 2>&1') ||
+            ! grep -Eqi 'glibc|GNU libc' <<<"$source"; then
             echo 'This upstream asset requires glibc; no compatible official musl release.' >&2; return 1;
-        }
+        fi
     fi
     mkdir -p "$work/$name/unpack" || return 1
     fetch "https://github.com/$repo/releases/download/$tag/$asset" "$work/$name/asset" || return 1
