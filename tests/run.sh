@@ -2,7 +2,7 @@
 # Lint + test for dotfiles. One entry point for humans and the no-mistakes gate
 # (.no-mistakes.yaml calls `tests/run.sh lint` / `tests/run.sh test`).
 #
-#   tests/run.sh lint   shellcheck the clean scripts (LINT_FILES list), then
+#   tests/run.sh lint   shellcheck every tracked shell script (except LINT_SKIP), then
 #                       actionlint, taplo and yamllint on every tracked workflow,
 #                       TOML and YAML file. A linter that is not installed is
 #                       SKIPped; LINT_STRICT=1 (CI) makes it fail instead.
@@ -19,26 +19,11 @@ cd "$ROOT"
 # The no-mistakes daemon does not read .zshrc: nvim (install_neovim) lives in ~/.local/bin.
 export PATH="$HOME/.local/bin:$PATH"
 
-# Only scripts that pass shellcheck. The legacy install_neovim and hypr scripts
-# are not clean yet -> add them when they are fixed.
-LINT_FILES=(
-	.github/install-ci-tools.sh
-	.config/tmux/scripts/*.sh
-	docs/demo/render.sh
-	.local/bin/ai-acct
-	.local/bin/ai-acct-claude
-	.local/bin/agent-statusline-claude
-	.local/bin/container-devtools
-	.local/share/container-devtools/*.sh
-	.local/bin/dotfiles-diagnose
-	.local/bin/install_agent_workflow
-	.local/bin/install_zsh
-	.local/bin/show
-	.local/bin/download
-	install.sh
-	tests/*_test.sh
-	tests/run.sh
-	tests/smoke/*.sh
+# Scripts with pre-existing shellcheck findings that are not clean yet -> remove
+# from LINT_SKIP as they are fixed.
+LINT_SKIP=(
+	.local/bin/drf
+	.local/bin/install_neovim
 )
 
 # Often only mason ships the linters, and they are not on PATH.
@@ -64,18 +49,41 @@ tracked() {
 	git ls-files -z -- "$@"
 }
 
+is_skipped_lint_file() {
+	local target=$1 s
+	for s in "${LINT_SKIP[@]}"; do
+		[[ "$target" == "$s" ]] && return 0
+	done
+	return 1
+}
+
+collect_shell_scripts() {
+	local f shebang
+	while IFS= read -r -d '' f; do
+		[[ -L "$f" || ! -f "$f" ]] && continue
+		is_skipped_lint_file "$f" && continue
+		if [[ "$f" == *.sh || "$f" == *.bash ]]; then
+			printf '%s\0' "$f"
+			continue
+		fi
+		IFS= read -r shebang <"$f" || true
+		if [[ "$shebang" =~ ^#![[:space:]]*(/usr/bin/env[[:space:]]+(ba)?sh|/bin/(ba)?sh|.*/(ba)?sh)([[:space:]]|$) ]]; then
+			printf '%s\0' "$f"
+		fi
+	done < <(tracked)
+}
+
 run_lint() {
 	local sc
 	sc=$(find_tool shellcheck) || {
 		echo "shellcheck not found (pacman -S shellcheck)" >&2
 		return 1
 	}
-	# Skip missing files (older branch / unmatched glob) instead of letting shellcheck error.
 	local -a files=()
 	local f
-	for f in "${LINT_FILES[@]}"; do
-		[[ -f "$f" ]] && files+=("$f")
-	done
+	while IFS= read -r -d '' f; do
+		files+=("$f")
+	done < <(collect_shell_scripts)
 	# Do not rely on set -e: in `run_lint && run_test` bash disables errexit for the whole
 	# function body, so a failing lint would still print OK.
 	"$sc" --severity=style -x "${files[@]}" || return 1
