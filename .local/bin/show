@@ -110,7 +110,8 @@ if [[ ${#SERVERS[@]} -eq 0 ]]; then
   exit 1
 fi
 
-MOUNT_BASE="/tmp/mnt_show"
+# A per-user directory: in /tmp another user could own the mount point first.
+MOUNT_BASE="${XDG_RUNTIME_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}}/show"
 PLATFORM=$(uname -s)
 
 # Show supported servers
@@ -141,7 +142,9 @@ for i in "${!SERVERS[@]}"; do
   (
     # printf %q so a path containing quotes, $ or backticks is not evaluated
     # by the remote shell.
-    if ssh "${SSH_CONFIG_ARGS[@]}" -o ConnectTimeout=3 -o LogLevel=ERROR "$SERVER" \
+    # BatchMode: parallel probes share one terminal, so a password or host-key
+    # prompt would interleave with the others and hang.
+    if ssh "${SSH_CONFIG_ARGS[@]}" -o BatchMode=yes -o ConnectTimeout=3 -o LogLevel=ERROR "$SERVER" \
          "test -e $(printf '%q' "$REMOTE_PATH")" 2>/dev/null; then
       echo "$SERVER" > "$TEMP_DIR/$i"
     fi
@@ -198,7 +201,9 @@ print_separator
 
 # --- Prepare mount point ---
 SAFE_NAME="${FOUND_SERVER//[@.]/_}"
-MOUNT_POINT="${MOUNT_BASE}_${SAFE_NAME}"
+MOUNT_POINT="${MOUNT_BASE}/${SAFE_NAME}"
+mkdir -p "$MOUNT_BASE"
+chmod 700 "$MOUNT_BASE"
 mkdir -p "$MOUNT_POINT"
 
 # --- Mount if needed ---
@@ -279,8 +284,13 @@ open_item
 # every `show` invocation leaked an sshfs mount of the remote root filesystem.
 # Failures are logged rather than discarded so this cannot rot silently again.
 UNMOUNT_LOG="${TMPDIR:-/tmp}/show-unmount.log"
+# Runs that reuse a mount share it, so only the latest run's timer unmounts.
+TIMER_STAMP="${MOUNT_POINT}.timer"
+TIMER_ID="$$-$RANDOM-$SECONDS"
+printf '%s\n' "$TIMER_ID" >"$TIMER_STAMP"
 (
   sleep 600
+  [[ "$(cat "$TIMER_STAMP" 2>/dev/null)" == "$TIMER_ID" ]] || exit 0
   if [[ "$PLATFORM" != Darwin ]]; then
     for unmounter in fusermount3 fusermount; do
       command -v "$unmounter" >/dev/null 2>&1 || continue

@@ -111,6 +111,19 @@ printf 'b\n' > "$HOME/.config/claude-accounts/active"
 zsh -c '[[ $CLAUDE_CODE_OAUTH_TOKEN == synthetic-b ]]' || fail 'zsh startup b'
 fp_b=$(printf 'ai-acct-statusline:synthetic-b' | { sha256sum 2>/dev/null || shasum -a 256; })
 [ "$(zsh -c 'print -r -- $AI_ACCT_FINGERPRINT')" = "${fp_b%% *}" ] || fail 'zsh startup fingerprint'
+# DOTF-2: a shell started under `exec --account` keeps that account, while the
+# selector still wins once the token is replaced or the binding is dropped.
+printf 'b\n' > "$HOME/.config/claude-accounts/active"
+"$ACCT" exec --account a zsh -c 'zsh -c "[[ \$CLAUDE_CODE_OAUTH_TOKEN == synthetic-a ]]"' \
+  || fail 'nested zsh lost the bound account'
+"$ACCT" exec --account a sh -c 'CLAUDE_CODE_OAUTH_TOKEN=replaced AI_ACCT_FINGERPRINT=other zsh -c "[[ \$CLAUDE_CODE_OAUTH_TOKEN == synthetic-b ]]"' \
+  || fail 'stale binding outlived a replaced token'
+"$ACCT" exec --account a "$ACCT" exec zsh -c '[[ -z ${AI_ACCT_BOUND-} && $CLAUDE_CODE_OAUTH_TOKEN == synthetic-b ]]' \
+  || fail 'unbound exec kept an outer binding'
+# DOTF-2: .zshenv exports nothing from a token file that ai-acct would refuse.
+chmod 644 "$HOME/.config/claude-accounts/b.token"
+zsh -c '[[ -z ${CLAUDE_CODE_OAUTH_TOKEN+x} && -z ${AI_ACCT_FINGERPRINT+x} ]]' || fail 'zsh exported a public token'
+chmod 600 "$HOME/.config/claude-accounts/b.token"
 for bad in invalid ../a; do
   if "$ACCT" use "$bad"; then fail 'accepted invalid name'; fi
 done

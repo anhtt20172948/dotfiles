@@ -242,17 +242,32 @@ printf 'test (debian) Up 5 minutes\\n'
 
     def test_architecture_names_select_matching_release_assets(self):
         self.write_bin("curl", '''#!/usr/bin/env python3
-import io, os, pathlib, sys, tarfile
+import os, pathlib, shutil, sys
 args = sys.argv[1:]
 pathlib.Path(os.environ['FETCH_LOG']).write_text(args[-1])
-with tarfile.open(args[args.index('-o') + 1], 'w:gz') as archive:
-    content = b'#!/bin/sh\\nprintf "fzf test\\n"\\n'
-    info = tarfile.TarInfo('fzf')
-    info.mode = 0o755
-    info.size = len(content)
-    archive.addfile(info, io.BytesIO(content))
+shutil.copyfile(os.environ['FIXTURE'], args[args.index('-o') + 1])
 ''')
         self.isolate_path()
+        for name in ("sha256sum", "shasum", "perl"):
+            if shutil.which(name):
+                (self.bin / name).symlink_to(shutil.which(name))
+        # Pin the hash of the tarball the stand-in curl writes; gzip stamps a time,
+        # so the fixture is built once here and copied on each fetch.
+        fixture = self.base / "fzf.tar.gz"
+        with tarfile.open(fixture, "w:gz") as archive:
+            content = b'#!/bin/sh\nprintf "fzf test\\n"\n'
+            info = tarfile.TarInfo("fzf")
+            info.mode = 0o755
+            info.size = len(content)
+            archive.addfile(info, io.BytesIO(content))
+        digest = hashlib.sha256(fixture.read_bytes()).hexdigest()
+        source, pins = re.subn(r"(fzf-[^|\n]+linux_(?:amd64|arm64)\.tar\.gz)\|[a-f0-9]{64}",
+                               lambda match: match[1] + "|" + digest, SCRIPT.read_text())
+        self.assertEqual(pins, 2)
+        self.script = self.base / "container-devtools"
+        self.script.write_text(source)
+        self.script.chmod(0o755)
+        self.env = dict(self.env, FIXTURE=str(fixture))
         fetch_log = self.base / "fetch-url"
         for arch, asset_arch in (("x86_64", "amd64"), ("amd64", "amd64"),
                                  ("aarch64", "arm64"), ("arm64", "arm64")):
@@ -262,6 +277,25 @@ with tarfile.open(args[args.index('-o') + 1], 'w:gz') as archive:
                 self.assertIn("fzf: installed", output)
                 self.assertTrue(fetch_log.read_text().endswith("linux_" + asset_arch + ".tar.gz"))
                 (self.home / ".local/bin/fzf").unlink()
+
+    def test_download_that_misses_its_pin_is_not_installed(self):
+        # DOTF-2: every release download is checked, not only the clang tools.
+        self.write_bin("curl", '''#!/usr/bin/env python3
+import sys
+args = sys.argv[1:]
+open(args[args.index('-o') + 1], 'wb').write(b'#!/bin/sh\\nexit 0\\n')
+''')
+        # A host jq or rg would otherwise count as already present in the container.
+        self.isolate_path()
+        for name in ("sha256sum", "shasum", "perl"):
+            if shutil.which(name):
+                (self.bin / name).symlink_to(shutil.which(name))
+        for tool in ("jq", "ripgrep"):
+            with self.subTest(tool=tool):
+                output = self.run_setup(tool, success=False)
+                self.assertIn("SHA-256 checksum mismatch", output)
+                self.assertIn(tool + ": FAILED", output)
+        self.assertEqual(list(self.home.glob(".local/bin/*")), [])
 
     def test_unsupported_architecture_is_rejected(self):
         self.env = dict(self.env, CONTAINER_ARCH="riscv64")

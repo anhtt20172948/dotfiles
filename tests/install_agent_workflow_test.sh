@@ -105,4 +105,16 @@ out=$(install_firstmate 2>&1) || fail 'tracked path: step aborted'
 grep -q 'AGENTS.md' <<<"$out" || fail 'tracked path: warning misses path'
 [[ -L "$FIRSTMATE_DIR/AGENTS.md" ]] || fail 'tracked path: link touched'
 
+# 6. DOTF-2: the skills CLI and every skill are installed at a fixed release.
+mkdir "$TMP/bin"
+printf '#!/bin/sh\nprintf "%%s\\n" "$*" >>"%s"\n' "$TMP/npx.log" >"$TMP/bin/npx"
+chmod +x "$TMP/bin/npx"
+PATH="$TMP/bin:$PATH" install_axi_skills >/dev/null 2>&1
+[[ $(wc -l <"$TMP/npx.log") -eq 3 ]] || fail 'skills: expected three installs'
+for skill in gh-axi:gh-axi chrome-devtools-axi:chrome-devtools-axi lavish-axi:lavish; do
+	repo=${skill%:*} name=${skill#*:}
+	grep -Eqx -- "-y skills@[0-9]+\.[0-9]+\.[0-9]+ add kunchenguid/$repo#$repo-v[0-9]+\.[0-9]+\.[0-9]+ --skill $name -g -y" "$TMP/npx.log" ||
+		fail "skills: $repo is not pinned: $(cat "$TMP/npx.log")"
+done
+
 echo "install_agent_workflow_test: OK"

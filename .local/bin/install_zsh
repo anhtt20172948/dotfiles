@@ -9,14 +9,37 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 cd "$BUILD_DIR"
 
-# Bound each download and try fallback sources when a server does not answer.
+# Pinned releases. Each hash was taken from a tarball whose upstream signature
+# verified; a version bump needs its new hash.
+NCURSES_VER=6.5
+NCURSES_SHA256=136d91bc269a9a5785e5f9e980bc76ab57428f604ce3e5a5a90cebc767971cc6
+ZSH_VER=5.9.2
+ZSH_SHA256=36fa734374b44783582cec09bcd67822e2f992c779ec1624ab5596df078d2f81
+
+# macOS < 15 has no sha256sum, but always has shasum.
+if command -v sha256sum >/dev/null 2>&1; then
+    SHA256=(sha256sum)
+elif command -v shasum >/dev/null 2>&1; then
+    SHA256=(shasum -a 256)
+else
+    echo "install_zsh needs sha256sum or shasum to check downloads." >&2
+    exit 1
+fi
+
+# Bound each download and try fallback sources when a server does not answer or
+# sends bytes that are not the pinned release.
 download() {
-    local output=$1 url
-    shift
+    local output=$1 sha256=$2 url actual
+    shift 2
     for url in "$@"; do
         echo "Downloading: $url"
         if timeout 120s wget --timeout=15 --tries=2 --show-progress -O "$output" "$url"; then
-            return 0
+            actual=$("${SHA256[@]}" "$output")
+            if [[ ${actual%% *} == "$sha256" ]]; then
+                return 0
+            fi
+            echo "SHA-256 mismatch for $output from $url." >&2
+            rm -f -- "$output"
         fi
         echo "Could not download from $url; trying the next source if any." >&2
     done
@@ -42,11 +65,11 @@ NUM_CORES=$(nproc 2>/dev/null || echo 2)
 # 1. INSTALL NCURSES (with pkg-config support)
 # ==========================================
 echo "--- Downloading and installing ncurses into ~/.local ---"
-download ncurses-6.5.tar.gz \
-    https://mirrors.kernel.org/gnu/ncurses/ncurses-6.5.tar.gz \
-    https://ftp.gnu.org/pub/gnu/ncurses/ncurses-6.5.tar.gz
-tar -xzvf ncurses-6.5.tar.gz
-cd ncurses-6.5
+download "ncurses-$NCURSES_VER.tar.gz" "$NCURSES_SHA256" \
+    "https://mirrors.kernel.org/gnu/ncurses/ncurses-$NCURSES_VER.tar.gz" \
+    "https://ftp.gnu.org/pub/gnu/ncurses/ncurses-$NCURSES_VER.tar.gz"
+tar -xzvf "ncurses-$NCURSES_VER.tar.gz"
+cd "ncurses-$NCURSES_VER"
 
 ./configure --prefix="$HOME/.local" \
             --enable-shared \
@@ -71,7 +94,8 @@ cd "$BUILD_DIR"
 # 2. INSTALL ZSH (with explicit library lookup flags)
 # ==========================================
 echo "--- Downloading and installing zsh into ~/.local ---"
-download zsh.tar.xz https://sourceforge.net/projects/zsh/files/latest/download
+download zsh.tar.xz "$ZSH_SHA256" \
+    "https://sourceforge.net/projects/zsh/files/zsh/$ZSH_VER/zsh-$ZSH_VER.tar.xz/download"
 mkdir -p zsh_src
 tar -xJf zsh.tar.xz -C zsh_src --strip-components 1
 cd zsh_src

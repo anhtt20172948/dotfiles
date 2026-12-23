@@ -266,6 +266,12 @@ PLAN
         [ -n "$bound" ] || read_active
         load_token
         ensure_onboarding
+        # .zshenv leaves a bound token alone; see there.
+        if [ -n "$bound" ]; then
+            export AI_ACCT_BOUND="$AI_ACCT_FINGERPRINT"
+        else
+            unset AI_ACCT_BOUND
+        fi
         exec "$@"
         ;;
     *) usage >&2; exit 2 ;;

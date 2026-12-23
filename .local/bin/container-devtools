@@ -18,9 +18,32 @@ btop|aristocratos/btop|v1.4.8|btop-x86_64-unknown-linux-musl.tar.gz|btop-aarch64
 clangd|jmpfar/clangd-wheel|v22.1.1.0|wheel|wheel|clangd|no
 clang-tidy|cpp-linter/clang-tools-static-binaries|llvm-23.1.5|clang-tidy-23_linux-amd64|clang-tidy-23_linux-arm64|clang-tidy|no'
 
-# Wheel hashes are published by PyPI; static tool/header hashes were verified
-# against the immutable cpp-linter release's SHA512SUMS before pinning here.
-CLANG_SHA256='clangd-22.1.1-py2.py3-none-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl|861ccf58c143bcfcb3afd23c1e6c5d09144d3d634152221065d84102dfc35d4a
+# One asset|sha256 line per download; a tag bump needs the new assets' lines.
+# Wheel hashes are published by PyPI; static clang tool/header hashes were verified
+# against the immutable cpp-linter release's SHA512SUMS before pinning here. The
+# others match GitHub's release digest, except bat and zoxide, which publish none
+# for these releases and were hashed from the download.
+ASSET_SHA256='ripgrep-15.1.0-x86_64-unknown-linux-musl.tar.gz|1c9297be4a084eea7ecaedf93eb03d058d6faae29bbc57ecdaf5063921491599
+ripgrep-15.1.0-aarch64-unknown-linux-gnu.tar.gz|2b661c6ef508e902f388e9098d9c4c5aca72c87b55922d94abdba830b4dc885e
+fd-v10.3.0-x86_64-unknown-linux-musl.tar.gz|2b6bfaae8c48f12050813c2ffe1884c61ea26e750d803df9c9114550a314cd14
+fd-v10.3.0-aarch64-unknown-linux-gnu.tar.gz|66f297e404400a3358e9a0c0b2f3f4725956e7e4435427a9ae56e22adbe73a68
+fzf-0.75.0-linux_amd64.tar.gz|0d6640f83582d991cf429754baad64b07e3a4e439a6019670f4b91da1314141c
+fzf-0.75.0-linux_arm64.tar.gz|bd0717badb6a5620387e014bb94209aac4d9eab6ab77b5348eabb0833aeb4d59
+bat-v0.25.0-x86_64-unknown-linux-musl.tar.gz|93f47d76abe328c402ef712e9ac92aa6d5bc84d5adcbcaf0bbc5665e5275a941
+bat-v0.25.0-aarch64-unknown-linux-gnu.tar.gz|d155df218dc2d662da191e2dacddc71c90197b62ebe7e2923a659e5dd055d5cb
+jq-linux-amd64|020468de7539ce70ef1bceaf7cde2e8c4f2ca6c3afb84642aabc5c97d9fc2a0d
+jq-linux-arm64|6bc62f25981328edd3cfcfe6fe51b073f2d7e7710d7ef7fcdac28d4e384fc3d4
+nvim-linux-x86_64.tar.gz|38a7c6317f94503841096c00e8fde05ef04b9472fc9d7d62b6e033cecd6f7991
+nvim-linux-arm64.tar.gz|99bb3c53604e83ce18fc0b459e34cf1a5e212f4e5fbe2eb136b3c18092ae9905
+lazygit_0.66.3_linux_x86_64.tar.gz|0a23f429a95f0d09db298b3c291536d818de066aa5a85c255806f0490ff6656b
+lazygit_0.66.3_linux_arm64.tar.gz|ac0b48237f3d0283813e7154ec063237e519532feb0470c0881a1793ee78fd42
+eza_x86_64-unknown-linux-musl.tar.gz|d231bb3ee33b08c76279b5888845dceb7034d055c42bb9be46dbe0dae39394df
+eza_aarch64-unknown-linux-gnu.tar.gz|366e8430225f9955c3dc659b452150c169894833ccfef455e01765e265a3edda
+zoxide-0.9.8-x86_64-unknown-linux-musl.tar.gz|4092ee38aa1efde42e4efb2f9c872df5388198aacae7f1a74e5eb5c3cc7f531c
+zoxide-0.9.8-aarch64-unknown-linux-musl.tar.gz|078cc9cc8cedb6c45edb84c0f5bad53518c610859c73bdb3009a52b89652c103
+btop-x86_64-unknown-linux-musl.tar.gz|af589cf82cc9ea9c29ce050b9239a13bef2d1492256d476156e1054a42ce89ad
+btop-aarch64-unknown-linux-musl.tar.gz|95328e26ab08f42033af26628e2d169206a5a420f35669ce17459ef85114c14c
+clangd-22.1.1-py2.py3-none-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl|861ccf58c143bcfcb3afd23c1e6c5d09144d3d634152221065d84102dfc35d4a
 clangd-22.1.1-py2.py3-none-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl|672338afbbb5989b66cd0c1354eb2406f77fdc2a97d5b594ee8dd26c745b250f
 clangd-22.1.1-py2.py3-none-musllinux_1_2_x86_64.whl|73b1fb277e1dc12057e859a874f2241d062e808bfff839cc18eb70517be6f4e2
 clangd-22.1.1-py2.py3-none-musllinux_1_2_aarch64.whl|7b3fdb2db5a6e6e7c2abfe130a2652b78bf8ced4c5ea7c727489120342d64937
@@ -41,7 +64,8 @@ Items (--tools): ripgrep, fd, fzf, bat, jq, neovim, lazygit, eza, zoxide, btop,
 Defaults: ripgrep, fd, fzf, bat, jq, lazygit, eza, zoxide, path, dotfiles
 
 Pinned Linux release binaries are downloaded and unpacked on the host
-(requires curl or wget, tar, gzip). No container downloader, root, or package
+(requires curl or wget, tar, gzip, and sha256sum or shasum). Every download must
+match its pinned SHA-256 checksum. No container downloader, root, or package
 manager is required. Files go into the configured container user's ~/.local/bin.
 Existing commands, including those in ~/.local/bin, are skipped.
 Existing script-managed clang tools also receive runtime headers and an audit.
@@ -51,8 +75,7 @@ clangd 22.1.1 and clang-tidy 23.1.5 support glibc and musl on both architectures
 They include builtin headers under ~/.local/opt; project C/C++ standard library
 headers and compile flags must already be available in the container.
 clangd uses compact PyPI wheels from jmpfar/clangd-wheel (host unzip or python3);
-clang-tidy uses cpp-linter static binaries. Both verify pinned SHA-256 checksums
-(host sha256sum or shasum required). They are optional, not defaults.
+clang-tidy uses cpp-linter static binaries. Both are optional, not defaults.
 clangd requires glibc 2.27+ or musl 1.2+, and zlib in the container.
 Clang tools reuse missing OpenMP/compiler-runtime headers from the container's
 C/C++ toolchain, preserving bundled headers. Each result lists remaining gaps
@@ -202,11 +225,11 @@ fetch() {
     else echo 'Host requires curl or wget' >&2; return 1; fi
 }
 
-fetch_clang() {
+fetch_verified() {
     local repo=$1 tag=$2 asset=$3 destination=$4 entry expected='' actual
     while IFS='|' read -r entry actual; do
         [[ $entry != "$asset" ]] || expected=$actual
-    done <<< "$CLANG_SHA256"
+    done <<< "$ASSET_SHA256"
     [[ -n $expected ]] || { echo "No pinned checksum for $asset" >&2; return 1; }
     fetch "https://github.com/$repo/releases/download/$tag/$asset" "$destination" || return 1
     if command -v sha256sum >/dev/null 2>&1; then
@@ -247,12 +270,12 @@ install_clang() {
             *) echo 'Cannot identify container libc for clangd (requires glibc 2.27+ or musl 1.2+)' >&2; return 1 ;;
         esac
         asset=clangd-22.1.1-py2.py3-none-$platform.whl
-        fetch_clang "$repo" "$tag" "$asset" "$work/$name/asset" || return 1
+        fetch_verified "$repo" "$tag" "$asset" "$work/$name/asset" || return 1
         unpack_clangd "$work/$name/asset" "$root" "$platform" || return 1
         bin=clangd/data/bin
     else
-        fetch_clang "$repo" "$tag" "$asset" "$root/bin/$name" || return 1
-        fetch_clang "$repo" "$tag" clang-resource-headers-23.tar.gz "$work/$name/headers" || return 1
+        fetch_verified "$repo" "$tag" "$asset" "$root/bin/$name" || return 1
+        fetch_verified "$repo" "$tag" clang-resource-headers-23.tar.gz "$work/$name/headers" || return 1
         tar -xzf "$work/$name/headers" -C "$root" || return 1
     fi
     chmod +x "$root/$bin/$name" || return 1
@@ -301,7 +324,7 @@ install_tool() {
         fi
     fi
     mkdir -p "$work/$name/unpack" || return 1
-    fetch "https://github.com/$repo/releases/download/$tag/$asset" "$work/$name/asset" || return 1
+    fetch_verified "$repo" "$tag" "$asset" "$work/$name/asset" || return 1
     if [[ $asset == *.tar.gz ]]; then
         tar -xzf "$work/$name/asset" -C "$work/$name/unpack" || return 1
         source=$(find "$work/$name/unpack" -type f -name "$binary" -print -quit)
