@@ -56,29 +56,37 @@ vim.fn.setreg("+", "from neovim")
 io.stdout:write("[" .. vim.fn.getreg("+") .. "]")
 ]]
 
+local mac = vim.uv.os_uname().sysname == "Darwin"
+
 -- A container shell: no SSH, no clipboard tool. Copy still goes to the terminal, paste never asks it.
-local out = run(env({}), roundtrip)
-assert(out:find("<copy from neovim>", 1, true), "copy did not reach the terminal: " .. vim.inspect(out))
-assert(not out:find("<query>", 1, true), "paste queried the terminal: " .. vim.inspect(out))
-assert(out:find("[from neovim]", 1, true), "paste lost the copied text: " .. vim.inspect(out))
+-- Neovim picks pbcopy on macOS without looking for it, so a Mac never takes this path.
+local out
+if not mac then
+	out = run(env({}), roundtrip)
+	assert(out:find("<copy from neovim>", 1, true), "copy did not reach the terminal: " .. vim.inspect(out))
+	assert(not out:find("<query>", 1, true), "paste queried the terminal: " .. vim.inspect(out))
+	assert(out:find("[from neovim]", 1, true), "paste lost the copied text: " .. vim.inspect(out))
+end
 
 -- A desktop: the host's own tool serves both directions and nothing is sent to the terminal.
-if vim.uv.os_uname().sysname == "Linux" then
-	tool("wl-copy", "/bin/cat > " .. store)
-	tool("wl-paste", "printf 'from the desktop'")
-	-- Paste first: while wl-copy still runs, Neovim answers from its own cache.
-	out = run(
-		env({ WAYLAND_DISPLAY = "wayland-0" }),
-		[[
+local copier, paster = "wl-copy", "wl-paste"
+if mac then
+	copier, paster = "pbcopy", "pbpaste"
+end
+tool(copier, "/bin/cat > " .. store)
+tool(paster, "printf 'from the desktop'")
+-- Paste first: while wl-copy still runs, Neovim answers from its own cache.
+out = run(
+	env({ WAYLAND_DISPLAY = "wayland-0" }),
+	[[
 io.stdout:write("[" .. vim.fn.getreg("+") .. "]")
 vim.fn.setreg("+", "from neovim")
 vim.wait(200)
 ]]
-	)
-	assert(not out:find("<", 1, true), "a desktop clipboard went to the terminal: " .. vim.inspect(out))
-	assert(out:find("[from the desktop]", 1, true), vim.inspect(out))
-	assert(table.concat(vim.fn.readfile(store), "\n") == "from neovim", "copy did not reach wl-copy")
-end
+)
+assert(not out:find("<", 1, true), "a desktop clipboard went to the terminal: " .. vim.inspect(out))
+assert(out:find("[from the desktop]", 1, true), vim.inspect(out))
+assert(table.concat(vim.fn.readfile(store), "\n") == "from neovim", "copy did not reach " .. copier)
 
 -- Over SSH the terminal is the user's clipboard, even when the server has a tool of its own.
 out = run(env({ SSH_TTY = "/dev/pts/0", WAYLAND_DISPLAY = "wayland-0" }), roundtrip)
