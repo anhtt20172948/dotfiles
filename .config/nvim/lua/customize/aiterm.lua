@@ -274,7 +274,7 @@ M.config = {
 
 	-- SECOND skill source (besides ECC): the vercel-labs/skills CLI (`npx skills add`). It installs
 	-- SKILL.md into the exact dirs aiterm scans -> shows up in <leader>aS (origin=user).
-	-- Xem M.skills_add() (<leader>aV).
+	-- See customize/aiterm_skills.lua (<leader>aV).
 	--   sources  - suggested seed list in the picker; the picker adds an "Enter source…" free-input entry.
 	--   scope    - "global" -> -g flag (shared by every repo); "project" -> into the repo.
 	--   copy     - --copy: copy real files (self-contained) instead of symlinking into the CLI cache.
@@ -399,7 +399,10 @@ local function ecc()
 	if ok then
 		ecc_mod = mod
 	else
-		ecc_err = true
+		ecc_err = mod
+		vim.schedule(function()
+			vim.notify("aiterm: ECC features are off:\n" .. mod, vim.log.levels.ERROR)
+		end)
 	end
 	return ecc_mod
 end
@@ -695,25 +698,8 @@ local function install_ecc(tool)
 	}))
 end
 
--- vercel-labs/skills CLI (`npx skills add/find/use/init`) --------------------
--- The CLI keeps NO source/lockfile -> aiterm records provenance itself (diff of the skill dir
--- before/after add) so <leader>aS can show "which source this skill came from".
-local function xdg_config()
-	local x = vim.env.XDG_CONFIG_HOME
-	return (x and x ~= "") and x or vim.fn.expand("~/.config")
-end
-
--- "Universal" dir the vercel skills CLI often writes to; claude/codex/opencode do NOT read it.
--- M.skills_activate() symlinks from here into the tool's real dir.
-local AGENTS_SKILLS = vim.fn.expand("~/.agents/skills")
-
-local function have_npx()
-	if vim.fn.executable("npx") == 1 then
-		return true
-	end
-	notify("aiterm: `npx` not on PATH (Node is needed) to run the skills CLI", "warn")
-	return false
-end
+-- vercel-labs/skills CLI and skill directories (customize/aiterm_skills.lua) -----
+local skills = require("customize.aiterm_skills")
 
 -- Tool used to label the pane for find/init (the real command is npx, tool-independent):
 -- prefer a live session, else the first tool.
@@ -726,337 +712,30 @@ local function pane_tool()
 	return M.config.tools[1]
 end
 
--- Dir the vercel skills CLI writes to for (tool, scope) - matches the CLI's path table.
-local function skills_target_dir(tool, scope, cwd)
-	local name = tool.name
-	if scope == "project" then
-		local p = {
-			claude = cwd .. "/.claude/skills",
-			codex = cwd .. "/.agents/skills",
-			opencode = cwd .. "/.agents/skills",
-		}
-		return p[name]
-	end
-	local g = {
-		claude = vim.fn.expand("~/.claude/skills"),
-		codex = vim.fn.expand("~/.codex/skills"),
-		opencode = xdg_config() .. "/opencode/skills",
-	}
-	return g[name]
-end
+skills.setup({
+	config = function()
+		return M.config
+	end,
+	notify = notify,
+	find_tool = find_tool,
+	ecc = ecc,
+	pane_tool = pane_tool,
+	run = function(tool, opts)
+		attach(new_session(tool, opts))
+	end,
+	project_cwd = function()
+		return history().project_cwd()
+	end,
+	send = function(text, opts)
+		M.send(text, opts)
+	end,
+	browse = function()
+		M.skill_pick()
+	end,
+})
 
--- Skill names (subdirectories) in a skills dir - the basis for the diff.
-local function skill_dir_names(dir)
-	local set = {}
-	if not dir then
-		return set
-	end
-	local ok, it = pcall(vim.fs.dir, dir)
-	if not ok then
-		return set
-	end
-	for n, kind in it do
-		if kind == "directory" then
-			set[n] = true
-		end
-	end
-	return set
-end
-
--- provenance: tool -> { skillName -> { source, scope } }. Persisted across nvim runs.
-local skill_src = {}
-local function skill_src_file()
-	return vim.fs.joinpath(vim.fn.stdpath("state"), "aiterm-skill-sources.json")
-end
-local function load_skill_src()
-	local ok, lines = pcall(vim.fn.readfile, skill_src_file())
-	if not ok or not lines or #lines == 0 then
-		return
-	end
-	local ok2, d = pcall(vim.json.decode, table.concat(lines, "\n"))
-	if ok2 and type(d) == "table" then
-		skill_src = d
-	end
-end
-local function save_skill_src()
-	pcall(vim.fn.writefile, { vim.json.encode(skill_src) }, skill_src_file())
-end
--- Provenance of 1 skill (nil when it was not added by aiterm).
-local function skill_source(tool, name)
-	return (skill_src[tool] or {})[name]
-end
-
--- Record provenance for skills that NEWLY appear in the dir after add.
-local function record_new_skills(tname, dir, before, source, scope)
-	local after = skill_dir_names(dir)
-	skill_src[tname] = skill_src[tname] or {}
-	local n = 0
-	for name in pairs(after) do
-		if not before[name] then
-			skill_src[tname][name] = { source = source, scope = scope }
-			n = n + 1
-		end
-	end
-	if n > 0 then
-		save_skill_src()
-	end
-	return n
-end
-
--- add: confirm -> run `npx skills add` in the pane (the skill selection TUI is interactive,
--- so NO -y) -> on_exit records provenance + refreshes the ECC cache.
-function M.skills_add()
-	if not have_npx() then
-		return
-	end
-	local cfg = M.config.skills
-	-- items: each source is {src,desc}; plus an {enter=true} sentinel.
-	local items = {}
-	for _, s in ipairs(cfg.sources or {}) do
-		items[#items + 1] = s
-	end
-	items[#items + 1] = { enter = true }
-	vim.ui.select(items, {
-		prompt = "Skills source:",
-		format_item = function(it)
-			if it.enter then
-				return "Enter source…"
-			end
-			return it.src .. "  —  " .. (it.desc or "")
-		end,
-	}, function(it)
-		if not it then
-			return
-		end
-		local src
-		if it.enter then
-			src = vim.fn.input("owner/repo or URL: ")
-			if src == "" then
-				return
-			end
-		else
-			src = it.src
-		end
-		local names = {}
-		for _, t in ipairs(M.config.tools) do
-			names[#names + 1] = t.name
-		end
-		vim.ui.select(names, { prompt = "Install skills into which tool?" }, function(tname)
-			if not tname then
-				return
-			end
-			local tool = find_tool(tname)
-			if not tool then
-				return
-			end
-			local agent = (cfg.agent_id or {})[tname] or tname
-			local argv = { "npx", "skills", "add", src, "-a", agent }
-			if cfg.scope == "global" then
-				argv[#argv + 1] = "-g"
-			end
-			if cfg.copy then
-				argv[#argv + 1] = "--copy"
-			end
-			local prompt = ("Run: %s\n\nDownload & install third-party skills into %s (scope %s)."):format(
-				table.concat(argv, " "),
-				tname,
-				cfg.scope
-			)
-			if vim.fn.confirm(prompt, "&Yes\n&No", 2) ~= 1 then
-				return
-			end
-			-- snapshot the target dir BEFORE installing to diff out the new skills.
-			local dir = skills_target_dir(tool, cfg.scope, history().project_cwd())
-			local before = skill_dir_names(dir)
-			attach(new_session(tool, {
-				cmd = argv,
-				cwd = history().project_cwd(),
-				title = "skills add",
-				on_exit = function()
-					local added = record_new_skills(tname, dir, before, src, cfg.scope)
-					local e = ecc()
-					if e then
-						e.refresh() -- new skills show up in <leader>aS
-					end
-					notify(("skills add: +%d skill(s) from %s -> %s"):format(added, src, tname), "info")
-				end,
-			}))
-		end)
-	end)
-end
-
--- find: `npx skills find [query]` - fzf TUI to discover skills (skills.sh + GitHub) in the pane.
-function M.skills_find()
-	if not have_npx() then
-		return
-	end
-	local q = vim.fn.input("skills find (query, empty = browse): ")
-	local argv = { "npx", "skills", "find" }
-	if q ~= "" then
-		argv[#argv + 1] = q
-	end
-	attach(new_session(pane_tool(), {
-		cmd = argv,
-		cwd = history().project_cwd(),
-		title = "skills find",
-		on_exit = function()
-			local e = ecc()
-			if e then
-				e.refresh()
-			end
-		end,
-	}))
-end
-
--- use: `npx skills use <source[@skill]>` generates a prompt (does NOT install) and sends it
--- to the AI session.
--- Runs via vim.system (no TTY), so @skill SHOULD be given; a timeout prevents hangs.
-function M.skills_use()
-	if not have_npx() then
-		return
-	end
-	local cfg = M.config.skills
-	local first = cfg.sources and cfg.sources[1]
-	local default = type(first) == "table" and first.src or (first or "")
-	local spec = vim.fn.input({ prompt = "skills use source[@skill]: ", default = default })
-	if spec == "" then
-		return
-	end
-	notify(("skills use: resolving %s…"):format(spec), "info")
-	vim.system(
-		{ "npx", "skills", "use", spec },
-		{ text = true, timeout = 60000 },
-		vim.schedule_wrap(function(r)
-			local out = r.stdout and vim.trim(r.stdout) or ""
-			if r.code ~= 0 or out == "" then
-				local why = (r.stderr and vim.trim(r.stderr) ~= "") and vim.trim(r.stderr)
-					or ("exit " .. tostring(r.code))
-				notify(("skills use failed (%s) - try adding @skill"):format(why), "warn")
-				return
-			end
-			M.send(r.stdout, { submit = true })
-		end)
-	)
-end
-
--- init: `npx skills init [name]` scaffolds a SKILL.md in the repo (project-level skill).
-function M.skills_init()
-	if not have_npx() then
-		return
-	end
-	local name = vim.fn.input("new skill name (empty = current directory): ")
-	local argv = { "npx", "skills", "init" }
-	if name ~= "" then
-		argv[#argv + 1] = name
-	end
-	attach(new_session(pane_tool(), {
-		cmd = argv,
-		cwd = history().project_cwd(),
-		title = "skills init",
-	}))
-end
-
--- Skill names (subdirectories with a SKILL.md) in ~/.agents/skills.
-local function agents_skill_names()
-	local out = {}
-	local ok, it = pcall(vim.fs.dir, AGENTS_SKILLS)
-	if not ok then
-		return out
-	end
-	for n, kind in it do
-		if (kind == "directory" or kind == "link") and vim.uv.fs_stat(AGENTS_SKILLS .. "/" .. n .. "/SKILL.md") then
-			out[#out + 1] = n
-		end
-	end
-	return out
-end
-
--- Symlink ~/.agents/skills/<name> -> <the tool's real global skill dir>/<name> so the tool
--- can READ it. Returns "ok" | "exists" | "error". Idempotent.
-local function activate_skill(tool, name)
-	local dst = skills_target_dir(tool, "global") .. "/" .. name
-	if vim.uv.fs_stat(dst) then
-		return "exists"
-	end
-	vim.fn.mkdir(vim.fn.fnamemodify(dst, ":h"), "p")
-	local ok = vim.uv.fs_symlink(AGENTS_SKILLS .. "/" .. name, dst)
-	return ok and "ok" or "error"
-end
-
--- Activate a 'shared' skill (~/.agents/skills) into the tool's real dir: pick a skill (or
--- all) + tool -> symlink. Afterwards the skill shows scope=global and the tool reads it.
-function M.skills_activate()
-	local names = agents_skill_names()
-	if #names == 0 then
-		notify("~/.agents/skills is empty - no skill to activate", "info")
-		return
-	end
-	local ALL = "★ all"
-	local choices = { ALL }
-	vim.list_extend(choices, names)
-	vim.ui.select(choices, { prompt = "Activate shared skill:" }, function(pick)
-		if not pick then
-			return
-		end
-		local toolnames = {}
-		for _, t in ipairs(M.config.tools) do
-			toolnames[#toolnames + 1] = t.name
-		end
-		vim.ui.select(toolnames, { prompt = "Activate into which tool?" }, function(tn)
-			if not tn then
-				return
-			end
-			local tool = find_tool(tn)
-			if not tool then
-				return
-			end
-			local list = pick == ALL and names or { pick }
-			local ok = 0
-			for _, n in ipairs(list) do
-				if activate_skill(tool, n) ~= "error" then
-					ok = ok + 1
-				end
-			end
-			local e = ecc()
-			if e then
-				e.refresh()
-			end
-			notify(("activated %d skill(s) -> %s (open <leader>aS)"):format(ok, tn), "info")
-		end)
-	end)
-end
-
--- Menu skills (<leader>aV): Add / Find / Use / Init / Activate / Browse.
-function M.skills()
-	vim.ui.select({
-		{ k = "add", label = "Add skills…" },
-		{ k = "find", label = "Find / discover…" },
-		{ k = "use", label = "Use one-off (send to session)…" },
-		{ k = "init", label = "Init new skill…" },
-		{ k = "activate", label = "Activate shared (~/.agents/skills)…" },
-		{ k = "browse", label = "Browse installed  (<leader>aS)" },
-	}, {
-		prompt = "Skills:",
-		format_item = function(a)
-			return a.label
-		end,
-	}, function(c)
-		if not c then
-			return
-		end
-		local fn = ({
-			add = M.skills_add,
-			find = M.skills_find,
-			use = M.skills_use,
-			init = M.skills_init,
-			activate = M.skills_activate,
-			browse = M.skill_pick,
-		})[c.k]
-		if fn then
-			fn()
-		end
-	end)
-end
+-- Menu skills (<leader>aV).
+M.skills = skills.menu
 
 -- codex archive CAN be undone (codex unarchive); opencode session delete and deleting
 -- claude's jsonl file can NOT -> the caller must confirm before calling.
@@ -1780,13 +1459,17 @@ function M.doctor()
 	else
 		lines = {
 			"## ECC (skills/commands for AI tools)",
-			"module 'customize.aiterm_ecc' failed to load - section skipped.",
+			"module 'customize.aiterm_ecc' failed to load - section skipped:",
 		}
+		vim.list_extend(lines, vim.split(ecc_err, "\n"))
 	end
 	-- treehouse / no-mistakes / gnhf / firstmate status (<leader>ap/ag/aW/aF).
 	local ok_flow, flow = pcall(require, "customize.aiterm_flow")
 	if ok_flow then
 		vim.list_extend(lines, flow.doctor_lines())
+	else
+		lines[#lines + 1] = "module 'customize.aiterm_flow' failed to load:"
+		vim.list_extend(lines, vim.split(flow, "\n"))
 	end
 	history().doctor(lines)
 end
@@ -2839,7 +2522,7 @@ function M.skill_pick()
 				-- scope: project / shared (~/.agents/skills, not activated) / global.
 				-- source: provenance if aiterm added the skill via the skills CLI.
 				local scope = (s.origin == "project" or s.origin == "shared") and s.origin or "global"
-				local prov = skill_source(t.name, s.name)
+				local prov = skills.source(t.name, s.name)
 				local source = prov and prov.source or nil
 				items[#items + 1] = {
 					skill = s,
@@ -2951,7 +2634,7 @@ function M.skill_pick()
 				if yes ~= 1 then
 					return
 				end
-				if activate_skill(item.tool, s.name) == "error" then
+				if skills.activate(item.tool, s.name) == "error" then
 					notify(("could not symlink %s into %s"):format(s.name, item.tool.name), "warn")
 					return
 				end
@@ -3209,6 +2892,6 @@ end
 -- Read the saved default tool + favorites + skill provenance right on require.
 load_default()
 load_favorites()
-load_skill_src()
+skills.load_sources()
 
 return M

@@ -94,12 +94,5 @@ return {
 			{ desc = "Go To Previous Diagnostic", noremap = true, silent = true }
 		)
 		map("n", "<leader>lo", ":Lspsaga outline<cr>", { desc = "LSP Outline", noremap = true, silent = true })
-
-		vim.keymap.set(
-			"n",
-			"<C-q>",
-			":Lspsaga term_toggle<cr>",
-			{ desc = "Floating Terminal", noremap = true, silent = true }
-		)
 	end,
 }

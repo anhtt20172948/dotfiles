@@ -138,6 +138,10 @@ end
 local function sessions_section(self)
 	local ok, history = pcall(require, "customize.aiterm_history")
 	if not ok then
+		-- Scheduled: this runs while Snacks is drawing the dashboard.
+		vim.schedule(function()
+			vim.notify("dashboard: recent AI sessions unavailable:\n" .. history, vim.log.levels.ERROR)
+		end)
 		return {}
 	end
 	local entries = history.list(history.project_cwd(), M.SESSION_LIMIT)
