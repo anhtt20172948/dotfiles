@@ -388,8 +388,8 @@ preview_tool() {
   # Usage/history panes read host state; they do not apply to a container tool.
   if [[ "$in_container" == true ]]; then
     print_section 'NOTE'
-    printf '  %sLaunch + attach only. Resume, saved history and usage are\n' "$subtext"
-    printf '  host-only for now.%s\n' "$reset"
+    printf '  %sLaunch, attach and resume work here. Deleting a saved session\n' "$subtext"
+    printf '  and the usage panes are host-only.%s\n' "$reset"
   fi
 
   if [[ -z "$executable" ]]; then

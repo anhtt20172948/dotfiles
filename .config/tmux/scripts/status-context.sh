@@ -13,7 +13,7 @@
 #
 # Cost: tmux runs `#()` jobs in the background and only re-runs one per
 # status-interval, so a redraw never waits on this script. Per run it forks one
-# `git status` (plus one `ps` while ssh is in the foreground). ANSI colour names
+# `git status` (plus `ps` and `awk` while ssh is in the foreground). ANSI colour names
 # only, like the rest of the theme.
 set -uo pipefail
 
@@ -38,20 +38,36 @@ ssh_destination() {
   return 1
 }
 
-# Command line of the ssh process attached to a pane's tty, newest first.
-pane_ssh_args() {
+# "pid<TAB>args" of the newest ssh the user started on a pane's tty. An ssh
+# whose parent is also ssh is a ProxyCommand or ProxyJump hop, not the target.
+pane_ssh() {
   local tty=${1#/dev/}
   [[ -n $tty ]] || return 1
-  ps -t "$tty" -o args= 2>/dev/null | awk '$1 == "ssh" || $1 ~ /\/ssh$/ { line = $0 } END { if (line != "") print line }'
+  ps -t "$tty" -o pid= -o ppid= -o args= 2>/dev/null | awk '
+    $3 == "ssh" || $3 ~ /\/ssh$/ {
+      n++; pid[n] = $1; ppid[n] = $2; is_ssh[$1] = 1
+      sub(/^[ \t]*[0-9]+[ \t]+[0-9]+[ \t]+/, ""); args[n] = $0
+    }
+    END {
+      for (i = n; i > 0; i--)
+        if (!(ppid[i] in is_ssh)) { print pid[i] "\t" args[i]; exit }
+    }'
 }
 
 host_segment() {
-  local cmd=$1 tty=$2 dest='' line
+  local cmd=$1 tty=$2 dest='' pid='' line='' arg
+  local -a argv=()
   if [[ $cmd == ssh ]]; then
-    line=$(pane_ssh_args "$tty") || line=''
+    IFS=$'\t' read -r pid line <<<"$(pane_ssh "$tty")"
     if [[ -n $line ]]; then
-      # shellcheck disable=SC2086 # word splitting of the ps line is the point
-      dest=$(ssh_destination ${line#* }) || dest=''
+      # /proc keeps argument boundaries (a quoted ProxyCommand stays one
+      # argument); ps joins them with spaces, which is all macOS offers.
+      if [[ -r /proc/$pid/cmdline ]]; then
+        while IFS= read -r -d '' arg; do argv+=("$arg"); done <"/proc/$pid/cmdline"
+      fi
+      # shellcheck disable=SC2206 # word splitting of the ps line is the point
+      ((${#argv[@]})) || argv=($line)
+      dest=$(ssh_destination "${argv[@]:1}") || dest=''
     fi
     [[ -n $dest ]] && printf '#[fg=brightmagenta]󰣀 %s ' "$dest"
     return 0

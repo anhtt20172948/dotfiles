@@ -29,9 +29,6 @@ readonly LIB_DIR
 # shellcheck source=./ai-lib.sh
 source "$LIB_DIR/ai-lib.sh"
 
-# One source of truth for the firstmate home: ai-acct resume asks this script
-# rather than reading its own variable. FM_HOME is what firstmate itself uses.
-FIRSTMATE_DIR=${FIRSTMATE_DIR:-${FM_HOME:-$HOME/.local/share/firstmate}}
 FIRSTMATE_WINDOW=firstmate
 FIRSTMATE_SESSION=firstmate
 # shellcheck source-path=SCRIPTDIR

@@ -82,6 +82,12 @@ contains "$TMP/tmux.log" 'switch-client -t =firstmate:3'
 contains "$TMP/tmux.log" 'capture-pane -p -t =firstmate:3 -S -80'
 contains "$TMP/peek" 'worker screen'
 
+# FM_HOME names the home when FIRSTMATE_DIR is unset, as for the launcher.
+reset_case
+env -u FIRSTMATE_DIR FM_HOME="$FIRSTMATE_DIR" bash "$ROOT/.config/tmux/scripts/crew-view.sh" \
+  </dev/null >"$TMP/out" 2>"$TMP/err" || fail "FM_HOME ignored: $(cat "$TMP/err")"
+[[ $(cat "$TMP/fleet.home") == "$FIRSTMATE_DIR" ]] || fail 'FM_HOME not used'
+
 reset_case
 export FZF_RC=130
 run_view 0

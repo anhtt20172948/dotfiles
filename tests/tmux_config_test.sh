@@ -62,6 +62,20 @@ if [[ $(uname -s) == Darwin ]]; then
   [[ $(cat "$HOME/which-key-relative") == .config ]] || fail "which-key cannot resolve XDG paths from tmux on macOS"
 fi
 
+# A reload must not prepend the GNU tools to PATH again (macOS only branch, so a
+# stand-in uname selects it elsewhere).
+mkdir "$TMP/darwin"
+printf '#!/bin/sh\necho Darwin\n' >"$TMP/darwin/uname"
+chmod +x "$TMP/darwin/uname"
+saved_path=$(tm show-environment -g PATH)
+tm set-environment -g PATH "$TMP/darwin:/usr/bin:/bin"
+tm source-file "$HOME/.tmux.conf"
+once=$(tm show-environment -g PATH)
+tm source-file "$HOME/.tmux.conf"
+assert_contains "GNU tools are first on the macOS PATH" "PATH=/opt/homebrew/opt/coreutils/libexec/gnubin:" "$once"
+[[ $(tm show-environment -g PATH) == "$once" ]] || fail "reload grew PATH: $(tm show-environment -g PATH)"
+tm set-environment -g PATH "${saved_path#PATH=}"
+
 # --- status bar position and content -----------------------------------------
 [[ $(tm show -gv status-position) == top ]] || fail "status bar is not at the top"
 left=$(tm show -gv status-left)

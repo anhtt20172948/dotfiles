@@ -57,10 +57,12 @@ safe_name=${safe_name%-}
 # Optional reaping. Opt-in via AI_POPUP_TTL_DAYS because silently killing a
 # long-running agent is unforgivable — the user has to ask for it. Scope is
 # every project, not just this one: a stale agent is stale wherever it lives.
-# Attached sessions are never touched.
+# Attached sessions are never touched, nor is one that printed within the TTL:
+# a detached agent can still be working. That is window_activity; tmux moves
+# session_activity only on client input.
 # ------------------------------------------------------------
 prune_stale_sessions() {
-  local days=${AI_POPUP_TTL_DAYS:-0} cutoff now s_name s_last s_attached
+  local days=${AI_POPUP_TTL_DAYS:-0} cutoff now s_name s_last s_attached s_output
   case $days in ''|*[!0-9]*) return 0 ;; esac
   [ "$days" -gt 0 ] || return 0
 
@@ -71,6 +73,11 @@ prune_stale_sessions() {
     [ "${s_attached:-0}" = 0 ] || continue
     case $s_last in ''|*[!0-9]*) continue ;; esac
     [ "$s_last" -lt "$cutoff" ] || continue
+    # The newest output of any of its windows. Unreadable keeps the session.
+    s_output=$(tmux -L "$server_name" list-windows -t "=${s_name}" \
+      -F '#{window_activity}' 2>/dev/null | sort -rn | head -n 1)
+    case $s_output in ''|*[!0-9]*) continue ;; esac
+    [ "$s_output" -lt "$cutoff" ] || continue
     tmux -L "$server_name" kill-session -t "=${s_name}" 2>/dev/null
   done < <(tmux -L "$server_name" list-sessions \
     -F '#{session_name}|#{@ai_popup_last_attached_at}|#{session_attached}' \

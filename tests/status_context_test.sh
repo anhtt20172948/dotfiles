@@ -80,7 +80,9 @@ assert_contains "subdirectory" " main" "$(bash "$SCRIPT" "$repo/sub" /dev/pts/0 
 # SSH destination: the first positional argument after options that take a value.
 cat >"$TMP/bin/ps" <<'PS'
 #!/usr/bin/env bash
-printf '%s\n' "-zsh" "$FAKE_SSH_LINE"
+# pid ppid args. The pids are above any real one, so /proc has no entry for them.
+printf '%s\n' "99999990 1 -zsh" "99999991 99999990 $FAKE_SSH_LINE"
+[[ -z ${FAKE_HOP_LINE:-} ]] || printf '%s\n' "99999992 99999991 $FAKE_HOP_LINE"
 PS
 chmod +x "$TMP/bin/ps"
 ssh_segment() {
@@ -93,6 +95,31 @@ assert_contains "flags without values are skipped" "󰣀 srv" "$(ssh_segment 'ss
 assert_contains "absolute ssh path" "󰣀 srv" "$(ssh_segment '/usr/bin/ssh srv')"
 assert_eq "no segment when the foreground command is not ssh" "" "$(ssh_segment 'ssh srv' vim)"
 assert_eq "no segment when ps finds no ssh" "" "$(ssh_segment 'vim file')"
+
+# ProxyJump and ProxyCommand start a second ssh under the user's; it names the hop.
+out=$(FAKE_HOP_LINE='ssh -W [target]:22 bastion' ssh_segment 'ssh -J bastion target')
+assert_contains "a proxy hop is not the destination" "󰣀 target" "$out"
+
+# A quoted ProxyCommand is one argument, which only /proc keeps apart (Linux).
+if [[ -r /proc/self/cmdline ]]; then
+  # A real process whose argv is an ssh command line: bash under the name ssh,
+  # with -c (ssh's cipher option too) holding what it runs.
+  mkfifo "$TMP/hold"
+  (exec -a ssh "$BASH" -c 'read -r _' -o 'ProxyCommand=ssh -W %h:%p bastion' target) \
+    <>"$TMP/hold" &
+  ssh_pid=$!
+  for _ in {1..100}; do
+    [[ $(tr '\0' ' ' <"/proc/$ssh_pid/cmdline") == ssh\ * ]] && break
+    sleep 0.1
+  done
+  cat >"$TMP/bin/ps" <<PS
+#!/usr/bin/env bash
+echo "$ssh_pid 1 ssh -c read -r _ -o ProxyCommand=ssh -W %h:%p bastion target"
+PS
+  out=$(PATH="$TMP/bin:$PATH" bash "$SCRIPT" "$plain" /dev/pts/9 ssh)
+  kill "$ssh_pid"
+  assert_contains "quoted ProxyCommand shows the target" "󰣀 target" "$out"
+fi
 
 # A tmux server that itself sits behind SSH shows this host's name.
 out=$(SSH_CONNECTION='1.2.3.4 5 6.7.8.9 22' bash "$SCRIPT" "$plain" /dev/pts/0 zsh)
