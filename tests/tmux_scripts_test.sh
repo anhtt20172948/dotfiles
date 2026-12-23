@@ -70,9 +70,9 @@ if tm has-session -t '=dotfiles' 2>/dev/null; then fail "Ctrl-d did not kill the
 # --- rename prompt --------------------------------------------------------------
 # On stock macOS `bash` is 3.2, which rejects a fractional read timeout.
 window_name() { tm display -p -t "$1" '#{window_name}' 2>/dev/null; }
-prompt_shown() { tm capture-pane -p -t "$1" | grep -q Rename; }
+prompt_shown() { [[ $(tm capture-pane -p -t "$1") == *Rename* ]]; }
 is_named() { [[ $(window_name "$1") == "$2" ]]; }
-window_gone() { ! tm list-windows -a -F '#{window_id}' | grep -qx "$1"; }
+window_gone() { [[ $'\n'$(tm list-windows -a -F '#{window_id}')$'\n' != *$'\n'"$1"$'\n'* ]]; }
 open_prompt() {
   local id
   # Not -d: as in the popup, the window being renamed is the current one.
@@ -125,7 +125,7 @@ DATE
 chmod +x "$TMP/date"
 # eval, not source <(...): bash 3.2 sources nothing from a pipe.
 PATH="$TMP:$PATH" AI_POPUP_TTL_DAYS=1 bash -c '
-  eval "$(sed -n "/^prune_stale_sessions() {\$/,/^}\$/p" "$1")"
+  eval "$(sed -n "/^prune_stale_sessions() {$/,/^}$/p" "$1")"
   server_name=agents
   prune_stale_sessions' test "$SCRIPTS/persistent-ai.sh"
 if ag has-session -t '=idle' 2>/dev/null; then fail "a silent stale session survived pruning"; fi

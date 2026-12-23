@@ -68,7 +68,8 @@ mkdir "$TMP/darwin"
 printf '#!/bin/sh\necho Darwin\n' >"$TMP/darwin/uname"
 chmod +x "$TMP/darwin/uname"
 saved_path=$(tm show-environment -g PATH)
-tm set-environment -g PATH "$TMP/darwin:/usr/bin:/bin"
+# The rest of PATH stays: status.conf asks `tmux -V` which formats to use.
+tm set-environment -g PATH "$TMP/darwin:${saved_path#PATH=}"
 tm source-file "$HOME/.tmux.conf"
 once=$(tm show-environment -g PATH)
 tm source-file "$HOME/.tmux.conf"
