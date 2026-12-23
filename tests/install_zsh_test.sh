@@ -23,6 +23,7 @@ printf 'not the release\n' >"$out"
 SH
 # GNU timeout is missing on stock macOS.
 printf '#!/bin/sh\nshift\nexec "$@"\n' >"$TMP/bin/timeout"
+# shellcheck disable=SC2016 # expanded when the stand-in runs
 printf '#!/bin/sh\necho unpacked >>"$TEST_LOG/tar"\n' >"$TMP/bin/tar"
 chmod +x "$TMP/bin/"*
 
