@@ -12,6 +12,8 @@
 # Hosts without delta fall back to less / no filter instead of failing.
 [core]
 	pager = "if command -v delta >/dev/null 2>&1; then exec delta; else exec less; fi"
+[fetch]
+	prune = true
 [interactive]
 	diffFilter = "if command -v delta >/dev/null 2>&1; then exec delta --color-only; else exec cat; fi"
 [delta]
