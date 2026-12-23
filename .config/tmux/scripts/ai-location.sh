@@ -47,7 +47,7 @@ if [[ ${1:-} == '--preview' ]]; then
     printf '  %s%-11s%s %s\n' "$subtext" 'Container' "$reset" "$name"
     [[ -n "$image" ]]  && printf '  %s%-11s%s %s\n' "$subtext" 'Image' "$reset" "$image"
     [[ -n "$status" ]] && printf '  %s%-11s%s %s\n' "$subtext" 'Status' "$reset" "$status"
-    printf '  %s%-11s%s %s\n' "$subtext" 'History' "$reset" 'launch + attach only (host-only history)'
+    printf '  %s%-11s%s %s\n' "$subtext" 'History' "$reset" 'launch, attach and resume (delete is host-only)'
   fi
   exit 0
 fi

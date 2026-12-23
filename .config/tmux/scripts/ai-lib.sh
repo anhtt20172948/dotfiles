@@ -30,9 +30,13 @@
 export PATH="$HOME/.local/bin:$HOME/.opencode/bin:$PATH"
 
 # --- fzf colours: PICKER_FZF_COLORS -------------------------
+# Parameter expansion, not dirname: PATH may be too bare to find it. A source
+# path without a slash leaves the name unchanged, meaning this directory.
+ai_lib_dir=${BASH_SOURCE[0]%/*}
+[[ $ai_lib_dir != "${BASH_SOURCE[0]}" ]] || ai_lib_dir=.
 # shellcheck source-path=SCRIPTDIR
 # shellcheck source=./fzf-colors.sh
-source "$(dirname "${BASH_SOURCE[0]}")/fzf-colors.sh"
+source "$ai_lib_dir/fzf-colors.sh"
 
 # --- Colors: ANSI slots only --------------------------------
 # Plain SGR codes for the terminal's 16 colours, never truecolor, so picker text

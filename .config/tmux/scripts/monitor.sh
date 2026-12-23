@@ -46,7 +46,11 @@ load_config() {
   set +a
 
   # shellcheck source=/dev/null  # runtime path: monitor.conf, not a fixed file
-  [[ -f "$CONFIG_FILE" ]] && source "$CONFIG_FILE"
+  # `if`, not `&&`: as the last command, a failed test would be the function's
+  # status and set -e would end the script when there is no config.
+  if [[ -f "$CONFIG_FILE" ]]; then
+    source "$CONFIG_FILE"
+  fi
 }
 load_config
 

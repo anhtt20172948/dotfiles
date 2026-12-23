@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
 # ============================================================
 # firstmate-lib.sh - how the launcher recognises a running firstmate and the
-# session to resume. Sourced by ai-workflow.sh; needs ai-lib.sh's `have` and
-# FIRSTMATE_DIR. No side effects on source.
+# session to resume. Sourced by ai-workflow.sh and crew-view.sh; needs
+# ai-lib.sh's `have`. Sourcing only resolves FIRSTMATE_DIR.
 #
 # Identity comes from the firstmate home's own read-only lock helper
 # (bin/fm-session-lock-lib.sh), so version-named Claude executables, wrappers,
 # other harnesses and PID reuse are judged by the one owner of that decision.
 # Without the helper a narrower local check keeps the guard working.
 # ============================================================
+
+# One source of truth for the firstmate home: ai-acct resume asks ai-workflow.sh
+# rather than reading its own variable. FM_HOME is what firstmate itself uses.
+FIRSTMATE_DIR=${FIRSTMATE_DIR:-${FM_HOME:-$HOME/.local/share/firstmate}}
 
 FIRSTMATE_LOCK_LIB_LOADED=0
 # How many of the newest transcripts one lookup may open.

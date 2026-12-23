@@ -6,7 +6,9 @@ LIB_DIR=$(dirname "$(readlink -f "$0" 2>/dev/null || realpath "$0" 2>/dev/null |
 # shellcheck source-path=SCRIPTDIR
 # shellcheck source=./ai-lib.sh
 source "$LIB_DIR/ai-lib.sh"
-FIRSTMATE_DIR=${FIRSTMATE_DIR:-$HOME/.local/share/firstmate}
+# shellcheck source-path=SCRIPTDIR
+# shellcheck source=./firstmate-lib.sh
+source "$LIB_DIR/firstmate-lib.sh"
 
 pause() {
   printf '\n%sPress any key to close...%s' "$AI_SUBTEXT" "$AI_RESET" >&2

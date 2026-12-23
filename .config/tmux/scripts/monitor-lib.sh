@@ -65,7 +65,9 @@ load_theme() {
 # it is a cache, not a temp dir. get_cpu_fast needs the previous /proc/stat
 # sample to compute a delta, and the sparkline needs the CPU history. Wiping it
 # on EXIT (as monitor.sh used to) meant every run started cold and reported 0%.
-MONITOR_HISTORY_DIR="${TMPDIR:-/tmp}/monitor-${UID:-$(id -u)}"
+# Under the user's own cache: in a shared /tmp another user can create a
+# predictable directory first and redirect these writes.
+MONITOR_HISTORY_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/tmux-monitor"
 
 monitor_init_history_dir() {
   mkdir -p "$MONITOR_HISTORY_DIR" 2>/dev/null || return 1

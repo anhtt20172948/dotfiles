@@ -18,8 +18,8 @@ red=$AI_RED
 subtext=$AI_SUBTEXT
 
 # Where the tools run. Inherited from persistent-ai.sh via the environment and
-# passed through into the fzf preview child. A container location lists only New
-# + live-attach entries: resume and saved history are host-only in v1.
+# passed through into the fzf preview child. A container location lists and
+# resumes sessions too; only deleting one is host-only.
 location=${AI_POPUP_LOCATION:-host}
 container=${AI_POPUP_CONTAINER:-}
 container_path=${AI_POPUP_CONTAINER_PATH:-}
@@ -123,6 +123,25 @@ list_codex_sessions() {
     [ -n "$file" ] && files+=("$file")
   done < <(ai_recent_files "$root/.codex/sessions" 6 "$limit")
   [ ${#files[@]} -gt 0 ] || return 0
+
+  # A rollout opens with its session_meta line, which names the directory.
+  # Choosing by that line alone keeps a scoped listing from parsing every other
+  # project's whole transcript.
+  if [ "$all" != 1 ]; then
+    local matches=()
+    while IFS= read -r file; do
+      [ -n "$file" ] && matches+=("$file")
+    done < <(awk 'FNR == 1 { printf "%s\t%s\n", FILENAME, $0; nextfile }' "${files[@]}" 2>/dev/null \
+      | jq -Rr --arg cwd "$cwd" '
+      index("\t") as $i
+      | select($i != null)
+      | .[0:$i] as $f
+      | .[$i + 1:] | try fromjson catch empty
+      | select(type == "object" and .type == "session_meta" and (.payload.cwd // "") == $cwd)
+      | $f' 2>/dev/null)
+    [ ${#matches[@]} -gt 0 ] || return 0
+    files=("${matches[@]}")
+  fi
 
   while IFS=$'\t' read -r id epoch title dir; do
     [ -n "$id" ] || continue

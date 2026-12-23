@@ -167,10 +167,10 @@ Agents are persistent by design, so nothing removes them automatically, and they
 do accumulate — a few rounds of experimenting leaves orphans behind.
 
 `Ctrl-x` in a session list stops them one at a time. For a bulk sweep, set
-`AI_POPUP_TTL_DAYS` to a positive number and sessions untouched for that many
-days are pruned when the popup opens; it defaults to `0` (disabled) because
-silently killing a long-running agent should be an explicit choice. Attached
-sessions are never pruned. Failing both, `tmux -L ai-popup kill-server` clears
+`AI_POPUP_TTL_DAYS` to a positive number and sessions neither attached to nor
+printing anything for that many days are pruned when the popup opens; it
+defaults to `0` (disabled) because silently killing a long-running agent should
+be an explicit choice. Attached sessions are never pruned. Failing both, `tmux -L ai-popup kill-server` clears
 the lot.
 
 ### Popups
@@ -256,8 +256,8 @@ Notes:
 - `prefix C` (or `prefix F` → crew) shows firstmate's fleet table in the preview
   pane below the worker list; `Ctrl-p` peeks at the highlighted worker's screen
   (read-only) and `Ctrl-o` returns to the fleet table. Enter switches to the selected worker in the `firstmate`
-  session. No keys are sent to workers. `FIRSTMATE_DIR` overrides the default
-  `~/.local/share/firstmate` checkout; missing installations, sessions and workers
+  session. No keys are sent to workers. `FIRSTMATE_DIR`, or else `FM_HOME`,
+  overrides the default `~/.local/share/firstmate` checkout; missing installations, sessions and workers
   show a message. The same view runs directly with `ai-workflow.sh crew`.
 - Everything runs on the **host**. The Docker location picker of `prefix a` does
   not apply: these tools spawn the agent CLI themselves, in host worktree paths.

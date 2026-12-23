@@ -101,8 +101,16 @@ with tempfile.TemporaryDirectory(prefix="ai-sessions-") as scratch:
 
     codex_id, _ = transcript(plain, "codex")
     for _ in range(110):
-        transcript(other, "codex", newer=True)
+        _, path = transcript(other, "codex", newer=True)
+        with path.open("a") as rollout:
+            rollout.write('{"type":"event_msg","payload":{"message":"other-project-body"}}\n')
+    # Record what reaches jq: a scoped listing must not parse other projects'
+    # transcripts, which took 22 s on a real history.
+    stub("jq", f'tee -a "{tmp}/jq.input" | "{shutil.which("jq")}" "$@"')
     picker(plain, "codex", codex_id, "scoped Codex survives 110 newer projects")
+    check("other-project-body" not in (tmp / "jq.input").read_text(),
+          "scoped Codex reads only the first line of other projects' transcripts")
+    (bin_dir / "jq").unlink()
     plain_alias = tmp / "plain-alias"
     plain_alias.symlink_to(plain, target_is_directory=True)
     output = run(["bash", str(scripts / "ai-sessions.sh"), "--tool", "codex"], plain_alias)
