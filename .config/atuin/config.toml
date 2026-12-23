@@ -23,7 +23,7 @@ dialect = "uk"
 timezone = "local"
 
 ## enable or disable automatic sync
-auto_sync = true
+auto_sync = false
 
 ## enable or disable automatic update checks
 update_check = true
@@ -112,6 +112,11 @@ history_filter = [
   '(?i)--secret([= ]|$)',
   '(?i)authorization: bearer',
   '(?i)^export .*?(token|secret|password|passwd|api_key)=',
+  # Passwords given inline. mysql takes it only attached to -p (-P is the port),
+  # and curl -u NAME without a colon prompts instead.
+  '\b(mysql|mysqldump|mysqladmin|mariadb)\b.*\s-p[^\s]',
+  '\bcurl\b.*\s(-[a-zA-Z]*u|--user[\s=])\s*[^\s:]*:[^\s]',
+  '\b(PGPASSWORD|MYSQL_PWD)=',
 ]
 
 ## prevent commands run with cwd matching any of these regexes from being written

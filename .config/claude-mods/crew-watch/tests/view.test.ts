@@ -14,7 +14,7 @@ import {
 const NOW = 1_800_000_000_000
 
 const reading = (over: Partial<QuotaReading> = {}): QuotaReading => ({
-  provider: 'claude', account: 'andang', accountKnown: true, scope: 'seven_day', plan: 'Max 5x', login: 'token', percent: 35,
+  provider: 'claude', account: 'alice', accountKnown: true, scope: 'seven_day', plan: 'Max 5x', login: 'token', percent: 35,
   observedAt: NOW - 240_000, source: 'session', resetsAt: NOW + 2 * 86_400_000 + 4 * 3_600_000, windowMs: 7 * 86_400_000,
   windowStart: NOW - 5 * 86_400_000, windowStartKnown: true, stale: false, reset: false, indexed: true, localCost: 1e6, sinceCost: null,
   forecast: null, confidence: { label: 'uncalibrated', samples: 0 }, fiveHour: null, ...over,
@@ -161,14 +161,14 @@ test('a harness whose logs cannot be read shows dashes, never zeros', () => {
 
 test('a crewmate names the account its usage went to, or says it is unknown', () => {
   const readings = {
-    'claude|andang|seven_day': reading(),
+    'claude|alice|seven_day': reading(),
     'claude|unknown|seven_day': reading({ account: 'unknown', accountKnown: false }),
     'codex|codex-60305a97|codex:10080m': reading({ provider: 'codex', account: 'codex-60305a97' }),
   }
-  expect(accountsOf({ quota: { 'claude|andang|seven_day': quotaOf } }, readings)).toBe('acct claude andang')
+  expect(accountsOf({ quota: { 'claude|alice|seven_day': quotaOf } }, readings)).toBe('acct claude alice')
   expect(accountsOf({ quota: { 'claude|unknown|seven_day': quotaOf } }, readings)).toBe('acct claude account unknown')
   expect(accountsOf({ quota: { 'codex|codex-60305a97|codex:10080m': quotaOf } }, readings)).toBe('acct codex 60305a97')
-  expect(accountsOf({ quota: { 'claude|andang|seven_day': quotaOf, 'claude|thanhnv|seven_day': quotaOf } }, readings)).toBe('acct claude andang + claude thanhnv')
+  expect(accountsOf({ quota: { 'claude|alice|seven_day': quotaOf, 'claude|bob|seven_day': quotaOf } }, readings)).toBe('acct claude alice + claude bob')
   expect(accountsOf({ quota: {} }, readings)).toBe(`acct ${NONE} · no usage in this week's window`)
 })
 
@@ -219,22 +219,22 @@ test('every account stays its own quota entry: two Claude accounts and one Codex
       fleet: {},
       readings: {
         'codex|codex-60305a97|codex:10080m': reading({ provider: 'codex', account: 'codex-60305a97', scope: 'codex:10080m', plan: 'Plus', percent: 30 }),
-        'claude|thanhnv|seven_day': reading({ account: 'thanhnv', percent: null, plan: '' }),
-        'claude|andang|seven_day': reading(),
+        'claude|bob|seven_day': reading({ account: 'bob', percent: null, plan: '' }),
+        'claude|alice|seven_day': reading(),
         'claude|unknown|seven_day': reading({ account: 'unknown', accountKnown: false, percent: null }),
         'codex|unknown|weekly': reading({ provider: 'codex', account: 'unknown', accountKnown: false, percent: null }),
       },
     },
   } as unknown as Pick<CrewReport, 'quota' | 'crew'>
   // Known accounts always; an unknown one only where the crew's usage went to it.
-  expect(quotaEntries(report).map(([key]) => key)).toEqual(['claude|andang|seven_day', 'claude|thanhnv|seven_day', 'claude|unknown|seven_day', 'codex|codex-60305a97|codex:10080m'])
-  expect(quotaBrief(report, NOW)).toEqual([`claude week: andang 35% · thanhnv ${NONE} · unknown ${NONE}`, 'codex week: 60305a97 30%'])
+  expect(quotaEntries(report).map(([key]) => key)).toEqual(['claude|alice|seven_day', 'claude|bob|seven_day', 'claude|unknown|seven_day', 'codex|codex-60305a97|codex:10080m'])
+  expect(quotaBrief(report, NOW)).toEqual([`claude week: alice 35% · bob ${NONE} · unknown ${NONE}`, 'codex week: 60305a97 30%'])
   expect(quotaBrief({ crew: [], quota: { fleet: {}, readings: {} } }, NOW)).toEqual(['quota: no readings yet'])
   // The provider comes apart from its accounts, so the summary can draw it with its harness's icon and colour.
-  expect(quotaBriefParts(report, NOW)).toEqual([{ provider: 'claude', text: ` week: andang 35% · thanhnv ${NONE} · unknown ${NONE}` }, { provider: 'codex', text: ' week: 60305a97 30%' }])
+  expect(quotaBriefParts(report, NOW)).toEqual([{ provider: 'claude', text: ` week: alice 35% · bob ${NONE} · unknown ${NONE}` }, { provider: 'codex', text: ' week: 60305a97 30%' }])
   expect(quotaBriefParts({ crew: [], quota: { fleet: {}, readings: {} } }, NOW)).toEqual([])
   // A reading that has aged past half an hour since the report is stale here too.
-  expect(quotaBrief(report, NOW + STALE_READING_MS)).toEqual([`claude week: andang 35% stale · thanhnv ${NONE} · unknown ${NONE}`, 'codex week: 60305a97 30% stale'])
+  expect(quotaBrief(report, NOW + STALE_READING_MS)).toEqual([`claude week: alice 35% stale · bob ${NONE} · unknown ${NONE}`, 'codex week: 60305a97 30% stale'])
 })
 
 const event = (at: number, kind: CrewEvent['kind'], text: string): CrewEvent => ({ at, kind, text })
@@ -338,11 +338,11 @@ test('the token bar fills its width in proportion and keeps a cell for every par
 
 test('each account has its own row name: Claude by account, Codex by plan unless two would match', () => {
   const entries: [string, QuotaReading][] = [
-    ['claude|andang|seven_day', reading()],
+    ['claude|alice|seven_day', reading()],
     ['claude|unknown|seven_day', reading({ account: 'unknown', accountKnown: false })],
     ['codex|codex-60305a97|codex:10080m', reading({ provider: 'codex', account: 'codex-60305a97', plan: 'Plus' })],
   ]
-  expect([...quotaNames(entries).values()]).toEqual(['claude andang', 'claude unknown', 'codex Plus'])
+  expect([...quotaNames(entries).values()]).toEqual(['claude alice', 'claude unknown', 'codex Plus'])
   const twins: [string, QuotaReading][] = [...entries, ['codex|codex-9f00aa11|codex:10080m', reading({ provider: 'codex', account: 'codex-9f00aa11', plan: 'Plus' })]]
   expect([...quotaNames(twins).values()].slice(2)).toEqual(['codex 60305a97', 'codex 9f00aa11'])
   expect(quotaNames([['codex|codex-1|w', reading({ provider: 'codex', account: 'codex-1', plan: '' })]]).get('codex|codex-1|w')).toBe('codex 1')

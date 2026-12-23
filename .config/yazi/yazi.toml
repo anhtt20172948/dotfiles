@@ -1,6 +1,10 @@
 [opener]
 edit = [{ run = 'nvim %s', block = true }]
-play = [{ run = 'vlc %s', block = false }]
+play = [
+  { run = 'vlc %s', block = false, for = "linux" },
+  # This list replaces Yazi's default, and macOS usually has no vlc on PATH.
+  { run = 'open %s', block = false, for = "macos" },
+]
 database = [{ run = 'harlequin %s', block = true }]
 browse = [{ run = 'lazysql %s', block = true }]
 
