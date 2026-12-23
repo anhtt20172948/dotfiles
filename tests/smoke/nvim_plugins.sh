@@ -78,10 +78,13 @@ install_plugins() {
 	echo "== Lazy! $cmd"
 	nvim --headless "+Lazy! $cmd" +qa >"$OUT/install.log" 2>&1 || true
 	nvim --headless "+Lazy! $cmd" +qa >>"$OUT/install.log" 2>&1
+	# The startups above install parsers in the background and quit mid-way; their
+	# temp dirs would make this install's rename fail with ENOTEMPTY.
+	rm -rf "$XDG_CACHE_HOME"/nvim/tree-sitter-*-tmp
 	# Parsers the treesitter spec ensures, compiled synchronously so boots do not
-	# race their background install.
+	# race their background install. A failed install quits with status 1.
 	nvim --headless \
-		"+lua local P = require('lazy.core.plugin'); local p = require('lazy.core.config').plugins['nvim-treesitter']; vim.cmd('TSInstallSync! ' .. table.concat(P.values(p, 'opts', false).ensure_installed, ' '))" \
+		"+lua local P = require('lazy.core.plugin'); local p = require('lazy.core.config').plugins['nvim-treesitter']; local ok, done = pcall(function() return require('nvim-treesitter').install(P.values(p, 'opts', false).ensure_installed):wait(600000) end); if not ok or not done then vim.cmd('cquit 1') end" \
 		+qa >>"$OUT/install.log" 2>&1
 }
 

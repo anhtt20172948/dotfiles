@@ -55,7 +55,7 @@ jobs:
       # tests/starship_config_test.sh renders the tracked prompt with Starship.
       - name: Install Neovim and Starship
         run: |
-          bash .github/install-ci-tools.sh "$RUNNER_TEMP/ci-bin" nvim starship
+          bash .github/install-ci-tools.sh "$RUNNER_TEMP/ci-bin" nvim tree-sitter starship
           echo "$RUNNER_TEMP/ci-bin" >> "$GITHUB_PATH"
       # Complete test entry point (Lua, shell and Python cases). No plugin
       # downloads, network-dependent tests or display are used.
@@ -94,7 +94,7 @@ jobs:
     steps:
       - name: Install Arch packages
         run: |
-          pacman -Syu --noconfirm --needed git neovim tmux jq python python-yaml zsh lua rsync starship shellcheck perl
+          pacman -Syu --noconfirm --needed git neovim tree-sitter-cli tmux jq python python-yaml zsh lua rsync starship shellcheck perl
           useradd --create-home ci
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Lint and tests
@@ -133,7 +133,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Install Neovim
         run: |
-          bash .github/install-ci-tools.sh "$RUNNER_TEMP/ci-bin" nvim
+          bash .github/install-ci-tools.sh "$RUNNER_TEMP/ci-bin" nvim tree-sitter
           echo "$RUNNER_TEMP/ci-bin" >> "$GITHUB_PATH"
       - name: Server lockfile policy
         run: bash tests/smoke/nvim_lazy_lock.sh
@@ -151,7 +151,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Install Neovim
         run: |
-          bash .github/install-ci-tools.sh "$RUNNER_TEMP/ci-bin" nvim
+          bash .github/install-ci-tools.sh "$RUNNER_TEMP/ci-bin" nvim tree-sitter
           echo "$RUNNER_TEMP/ci-bin" >> "$GITHUB_PATH"
       # The boot with fixtures open loads venv-selector (python), which reports
       # an error without fd; fd is a documented dependency of this setup.
@@ -197,7 +197,7 @@ jobs:
         run: |
           # tmux_config_test exercises which-key realpath from tmux with stock PATH.
           brew install jq tmux lua python@3.12 coreutils
-          /bin/bash "$GITHUB_WORKSPACE/.github/install-ci-tools.sh" ci-bin nvim shellcheck starship
+          /bin/bash "$GITHUB_WORKSPACE/.github/install-ci-tools.sh" ci-bin nvim tree-sitter shellcheck starship
           ln -s "$(brew --prefix jq)/bin/jq" "$(brew --prefix tmux)/bin/tmux" "$(brew --prefix lua)/bin/luac" ci-bin/
           ln -s "$(brew --prefix python@3.12)/bin/python3.12" ci-bin/python3
       - name: Stock-shell lint and tests
