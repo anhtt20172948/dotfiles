@@ -15,14 +15,14 @@ const NOW = 1_800_000_000_000
 /** What a role draws in the default theme, the one a test without a theme option runs. */
 const ink = themePainter(DEFAULT_THEME, { isNoColor: false, isTruecolor: true })
 
-const KEY = 'claude|andang|seven_day'
-const OTHER = 'claude|thanhnv|seven_day'
+const KEY = 'claude|alice|seven_day'
+const OTHER = 'claude|bob|seven_day'
 const CODEX = 'codex|codex-60305a97|codex:10080m'
 
 const figure = (over: Partial<QuotaFigure> = {}): QuotaFigure => ({ share: 0.2, percent: 7.4, settled: 7, open: 0.4, since: null, basis: 'estimated', ...over })
 
 const reading = (over: Partial<QuotaReading> = {}): QuotaReading => ({
-  provider: 'claude', account: 'andang', accountKnown: true, scope: 'seven_day', plan: 'Max 5x', login: 'token', percent: 37,
+  provider: 'claude', account: 'alice', accountKnown: true, scope: 'seven_day', plan: 'Max 5x', login: 'token', percent: 37,
   observedAt: NOW - 120_000, source: 'session', resetsAt: NOW + 86_400_000, windowMs: 7 * 86_400_000, windowStart: NOW - 5 * 86_400_000,
   windowStartKnown: true, stale: false, reset: false, indexed: true, localCost: 1e6, sinceCost: 20_000, forecast: 38.4,
   confidence: { label: 'uncalibrated', samples: 0 }, fiveHour: null, ...over,
@@ -128,7 +128,7 @@ const REFERENCE: CrewReport = {
   quota: {
     readings: {
       [KEY]: reading({ percent: 32, fiveHour: { percent: 53, resetsAt: NOW + 73 * 60_000, observedAt: NOW - 120_000, source: 'session', stale: false, reset: false } }),
-      [OTHER]: reading({ account: 'thanhnv', percent: null, observedAt: null, source: '', plan: '', login: '', forecast: null, sinceCost: null }),
+      [OTHER]: reading({ account: 'bob', percent: null, observedAt: null, source: '', plan: '', login: '', forecast: null, sinceCost: null }),
       [CODEX]: reading({ provider: 'codex', account: 'codex-60305a97', scope: 'codex:10080m', plan: 'Plus', login: 'rollout', percent: 29, source: 'codex log', observedAt: NOW - 4_000,
         fiveHour: { percent: 4, resetsAt: NOW + 181 * 60_000, observedAt: NOW - 4_000, source: 'codex log', stale: false, reset: false } }),
     },
@@ -332,7 +332,7 @@ test('the pane draws a header, the six zones in their own boxes in order, and a 
   // its bar, percent and reset; the figures share one column, and a window with no percent draws no bar.
   const accounts = shown.slice(shown.indexOf('QUOTA & LIMITS'), shown.indexOf('USAGE BY MODEL'))
   expect(await rowsAt(ui, 'quota-title')).toEqual(['QUOTA & LIMITS', '5h + week · per account'])
-  for (const [key, name] of [[KEY, '✻ claude andang'], [OTHER, '✻ claude thanhnv'], [CODEX, '◆ codex Plus']]) expect(await textAt(ui, `quota-line-${key}`)).toBe(name)
+  for (const [key, name] of [[KEY, '✻ claude alice'], [OTHER, '✻ claude bob'], [CODEX, '◆ codex Plus']]) expect(await textAt(ui, `quota-line-${key}`)).toBe(name)
   const bar = (percent: number) => { const part = barParts(percent, 76); return part.fill + part.track }
   expect(await windowAt(ui, '5h', KEY)).toBe(`  5h   ${bar(53)}  53% · resets 1h 12m`)
   expect(await windowAt(ui, 'week', KEY)).toBe(`  week ${bar(32)}  32% · resets 23h 59m`)
@@ -725,13 +725,13 @@ test('inline above the prompt the summary keeps zone order within eight rows, ac
   expect(shown[1]).toBe('Tok 2.10M · Req 27 · Tools 30 · Cache 92%')
   expect(shown[2]).toMatch(/^● crew-0 · ACTIVE 34s · ✻ claude sonnet\/medium$/)
   expect(shown).toContain('+6 more · dock /crew for details')
-  expect(shown.slice(-2)).toEqual(['✻ claude week: andang 32% · thanhnv —', '◆ codex week: 60305a97 29%'])
+  expect(shown.slice(-2)).toEqual(['✻ claude week: alice 32% · bob —', '◆ codex week: 60305a97 29%'])
   await mini.unmount()
   // Shown five rows (a 24-row terminal), the providers share one quota row and a crewmate gives way.
   const tight = await $.ui.mount(sized(80, 5, { placement: 'inline' }))
   const few = lines(await tight.drawn())
   expect(few.length).toBe(5)
-  expect(few.slice(2)).toEqual(['● crew-0 · ACTIVE 34s · ✻ claude sonnet/medium', '+8 more · dock /crew for details', '✻ claude week: andang 32% · thanhnv — · ◆ codex week: 60305a97 29%'])
+  expect(few.slice(2)).toEqual(['● crew-0 · ACTIVE 34s · ✻ claude sonnet/medium', '+8 more · dock /crew for details', '✻ claude week: alice 32% · bob — · ◆ codex week: 60305a97 29%'])
   await tight.unmount()
   // Never more rows than shown: with four and an error to say, the crew line gives way, not the error.
   world.fail = 'read unavailable'
@@ -810,7 +810,7 @@ test('the expanded crewmate shows tokens per recent call, per-tool totals and it
   expect(await ui.find({ text: /~ estimated from result size/ })).toBeDefined()
   expect(await ui.find({ text: 'context 88,000 / 200,000 tokens (44.0%) · window from transcript' })).toBeDefined()
   expect(await ui.find({ text: 'SOURCE & LIMITS' })).toBeDefined()
-  expect(await ui.find({ text: 'claude andang · Max 5x' })).toBeDefined()
+  expect(await ui.find({ text: 'claude alice · Max 5x' })).toBeDefined()
   expect(await ui.find({ text: 'session ~7% of week est' })).toBeDefined()
   expect(await ui.find({ text: 'tools direct ~3% of week est' })).toBeDefined()
   expect(await ui.find({ text: /later cache re-reads count to the session only/ })).toBeDefined()
@@ -851,7 +851,7 @@ test('token and quota text states what is unknown instead of inventing numbers',
   const settled = { session: figure({ percent: 3.1, settled: 3.1, open: null, since: 120_000, basis: 'settled' }), tools: figure({ percent: 0.04, settled: 0.04, open: null, basis: 'settled' }) }
   expect(quotaRows({ [KEY]: settled }, { [KEY]: old }, NOW)).toEqual([
     // The head row names its provider, so the details draw it with its harness's icon and colour.
-    { text: 'claude andang · Max 20x · Team', tone: 'subtle', provider: 'claude' },
+    { text: 'claude alice · Max 20x · Team', tone: 'subtle', provider: 'claude' },
     { text: 'week 10% stale 4d ago', tone: 'warning' },
     { text: 'source reading history', tone: 'subtle' },
     { text: 'session ~3% as of reading', tone: 'text' },

@@ -1,7 +1,7 @@
 {
   "name": "dotfiles-mods",
   "description": "Claude Code mods kept in these dotfiles",
-  "owner": { "name": "anh.tran" },
+  "owner": { "name": "anhtran" },
   "plugins": [
     { "name": "pixel-pet", "source": "./pixel-pet" },
     { "name": "crew-watch", "source": "./crew-watch" }

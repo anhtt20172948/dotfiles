@@ -237,6 +237,20 @@ class TelemetryTest(unittest.TestCase):
             self.report(homes[1])
             self.assertEqual(json.loads(cache.read_text())["files"].get(str(transcript)), saved)
 
+    def test_a_home_with_no_crewmate_keeps_a_private_cache(self):
+        # DOTF-2: every ordinary session re-parsed a week of logs, and the cache of transcript text was mode 644.
+        home = Path(self.tmp.name) / "plain"
+        home.mkdir()
+        transcript = Path(usage.CLAUDE_PROJECTS) / "-repo" / "s.jsonl"
+        self.claude_turn(transcript, "one", "claude-test")
+        previous = os.umask(0o022)
+        self.addCleanup(os.umask, previous)
+        self.report(home)
+        cache = Path(usage.CACHE_PATH)
+        self.assertIn(str(transcript), json.loads(cache.read_text())["scan"])
+        self.assertEqual((cache.stat().st_mode & 0o777, cache.parent.stat().st_mode & 0o777), (0o600, 0o700))
+        self.assertEqual(os.listdir(cache.parent), ["cache.json"])
+
     def test_codex_cwd_is_cached_only_after_a_complete_session_meta_line(self):
         root = Path(self.tmp.name) / "sessions"
         root.mkdir()

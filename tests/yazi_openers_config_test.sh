@@ -11,9 +11,17 @@ from pathlib import Path
 with (Path(sys.argv[1]) / ".config/yazi/yazi.toml").open("rb") as source:
     config = tomllib.load(source)
 
-for name, command, block in [("edit", "nvim %s", True), ("play", "vlc %s", False)]:
-    if config["opener"].get(name) != [{"run": command, "block": block}]:
-        sys.exit(f"FAIL: {name} must pass selected paths using %s and preserve block={block}")
+openers = {
+    "edit": [{"run": "nvim %s", "block": True}],
+    # macOS usually has no vlc on PATH, so it opens media with `open`.
+    "play": [
+        {"run": "vlc %s", "block": False, "for": "linux"},
+        {"run": "open %s", "block": False, "for": "macos"},
+    ],
+}
+for name, want in openers.items():
+    if config["opener"].get(name) != want:
+        sys.exit(f"FAIL: {name} opener is {config['opener'].get(name)}, want {want}")
 
 print("yazi openers config OK")
 PY

@@ -2,7 +2,7 @@
   "name": "crew-watch",
   "version": "0.1.0",
   "description": "A pane showing what each live Firstmate crewmate is doing: models, tokens, cache, tool calls and its latest action",
-  "author": { "name": "thanh.nguyen" },
+  "author": { "name": "anhtran" },
   "types": "./types/index.d.ts",
   "userConfig": {
     "homes": {

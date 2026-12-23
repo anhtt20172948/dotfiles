@@ -2,7 +2,7 @@
   "name": "pixel-pet",
   "version": "0.4.0",
   "description": "A pixel-art Saiyan above the prompt: the model picks the fighter, the effort its Super Saiyan form, and it reacts to prompts, tool calls, errors and finished turns, firing its signature beam when a turn ends",
-  "author": { "name": "thanh.nguyen" },
+  "author": { "name": "anhtran" },
   "types":"./types/index.d.ts",
   "userConfig": {
     "name": {

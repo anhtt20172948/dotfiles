@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
-# The tracked .config/btop/btop.conf must already be in the format the
-# installed btop writes. btop rewrites its config on exit when the header
-# version differs or a value fails to parse, which leaves the dotfiles
-# checkout dirty on every host that runs it. Starts btop in a scratch HOME
-# on a copy of the file, quits it, and requires the copy to be untouched.
+# Running btop must not dirty the dotfiles checkout (DOTF-2): the installed
+# config is a link into it, and btop can write its settings back on exit.
+# Starts btop in a scratch HOME on a copy of the file, changes a setting on
+# screen, quits, and requires the copy to be untouched.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 CONF=$ROOT/.config/btop/btop.conf
@@ -39,6 +38,9 @@ for _ in $(seq 100); do
 	grep -q 'cpu' <<<"$(tmux -L "$SOCK" capture-pane -p -t t 2>/dev/null)" && break
 	sleep 0.1
 done
+# 1 hides the cpu box, which btop keeps in shown_boxes.
+tmux -L "$SOCK" send-keys -t t 1
+sleep 0.5
 tmux -L "$SOCK" send-keys -t t q
 for _ in $(seq 100); do
 	tmux -L "$SOCK" has-session -t t 2>/dev/null || break
@@ -48,6 +50,6 @@ tmux -L "$SOCK" has-session -t t 2>/dev/null && fail "btop did not exit after q"
 
 if ! cmp -s "$CONF" "$TMP/home/.config/btop/btop.conf"; then
 	diff -u "$CONF" "$TMP/home/.config/btop/btop.conf" >&2 || true
-	fail "btop $(btop --version | sed -n '1s/\x1b\[[0-9;]*m//g; 1s/.*: *//p') rewrites the tracked btop.conf; regenerate it with this btop"
+	fail "btop $(btop --version | sed -n '1s/\x1b\[[0-9;]*m//g; 1s/.*: *//p') wrote its settings into the tracked btop.conf"
 fi
 echo "OK: btop leaves the tracked btop.conf unchanged"

@@ -1459,15 +1459,13 @@ def main():
     if codex_index is not None:
         live = {p for p, _, _ in codex_index}
         cache["codexCwd"] = {p: c for p, c in cache.get("codexCwd", {}).items() if p in live}
-    if tasks:
-        try:
-            os.makedirs(os.path.dirname(CACHE_PATH), exist_ok=True)
-            tmp = CACHE_PATH + f".tmp.{os.getpid()}"
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(cache, f)
-            os.replace(tmp, CACHE_PATH)
-        except OSError as err:
-            errors.append(f"cache not saved: {err}")
+    # Saved with no crewmate too: the quota scan reads every recent log, which is too slow to redo each poll.
+    # Private, since the cached events hold transcript text.
+    try:
+        quota.ensure_private_dir(os.path.dirname(CACHE_PATH))
+        quota.write_private(CACHE_PATH, json.dumps(cache))
+    except OSError as err:
+        errors.append(f"cache not saved: {err}")
 
     json.dump(
         {
