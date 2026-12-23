@@ -117,4 +117,24 @@ for skill in gh-axi:gh-axi chrome-devtools-axi:chrome-devtools-axi lavish-axi:la
 		fail "skills: $repo is not pinned: $(cat "$TMP/npx.log")"
 done
 
+# 7. Node must meet engines.node of the pinned skills CLI (skills@1.11.0 declares >=22.20.0).
+# shellcheck disable=SC2329 # These stubs are invoked by check_deps.
+deps_with_node() (
+	version=$1
+	uname() { case "$1" in -s) echo Linux ;; -m) echo x86_64 ;; esac; }
+	node() { echo "$version"; }
+	tmux() { :; }
+	npm() { :; }
+	npx() { :; }
+	gh() { :; }
+	check_deps 2>&1
+)
+for version in v20.19.5 v22.19.0; do
+	if out=$(deps_with_node "$version"); then fail "node: $version accepted"; fi
+	grep -qF "node >= 22.20.0 required (found $version)" <<<"$out" || fail "node: $version refused with: $out"
+done
+for version in v22.20.0 v22.21.1 v24.0.0; do
+	out=$(deps_with_node "$version") || fail "node: $version refused: $out"
+done
+
 echo "install_agent_workflow_test: OK"

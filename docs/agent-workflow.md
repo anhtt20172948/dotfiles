@@ -37,7 +37,7 @@ The supported server provisioning path is the separate
 installer below is an alternative helper; `install.sh` only links configuration
 and merges agent settings.
 
-Requirements: `git`, `tmux`, `curl`, `node` >= 20 with `npm`/`npx`, and the
+Requirements: `git`, `tmux`, `curl`, `node` >= 22.20.0 with `npm`/`npx`, and the
 GitHub CLI logged in:
 
 ```bash

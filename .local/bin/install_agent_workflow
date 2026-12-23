@@ -21,6 +21,9 @@ FIRSTMATE_DIR="${FIRSTMATE_DIR:-$HOME/.local/share/firstmate}"
 FIRSTMATE_REPO="${FIRSTMATE_REPO:-https://github.com/kunchenguid/firstmate}"
 # The skills CLI itself, pinned: npx would otherwise run its newest release.
 SKILLS_CLI_VER="1.11.0"
+# Highest engines.node minimum among the pinned npm tools: skills needs 22.20.0, gnhf 20.
+# npx only warns about engines; on Node 20 the skills CLI then crashes and reports a failed install.
+NODE_MIN="22.20.0"
 # <repo>:<skill directory name>:<release tag> - the skill name does not always match the repo
 # name (lavish-axi installs as skill "lavish"). Without a tag the CLI takes the default branch.
 AXI_SKILLS="gh-axi:gh-axi:gh-axi-v0.1.54
@@ -78,9 +81,12 @@ check_deps() {
 	fi
 	((${#missing[@]} == 0)) || die "missing: ${missing[*]}"
 
-	local node_major
-	node_major=$(node -p 'process.versions.node.split(".")[0]')
-	((node_major >= 20)) || die "node >= 20 required (found $(node --version))"
+	local node_ver major minor patch min_major min_minor min_patch
+	node_ver=$(node --version)
+	IFS=. read -r major minor patch <<<"${node_ver#v}"
+	IFS=. read -r min_major min_minor min_patch <<<"$NODE_MIN"
+	((major > min_major || (major == min_major && (minor > min_minor || (minor == min_minor && patch >= min_patch))))) ||
+		die "node >= $NODE_MIN required (found $node_ver)"
 
 	local platform
 	platform="$(uname -s)-$(uname -m)"
