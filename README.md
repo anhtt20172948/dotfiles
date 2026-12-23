@@ -171,7 +171,8 @@ jq '{currentThemeName, matugenScheme, matugenSpec, radiusStrength, fontFamily,
 Press tmux **prefix + B**, choose a running Docker container (or Podman when
 Docker is absent), then choose tools and setup items. `path` and `dotfiles` are
 selected by default alongside the usual tools. The host needs curl or wget for
-release binaries and Git for dotfiles; the container needs no downloader.
+release binaries, sha256sum or shasum to check them against pinned checksums,
+and Git for dotfiles; the container needs no downloader.
 
 ```bash
 container-devtools --container my-dev --tools ripgrep,fd,path,dotfiles
@@ -258,7 +259,8 @@ and this repository carries no shell exports with one deliberate exception:
 [.zshenv](.zshenv) exports the active `ai-acct` Claude token
 (`CLAUDE_CODE_OAUTH_TOKEN`) and its fingerprint (`AI_ACCT_FINGERPRINT`) for
 every zsh, including the non-interactive shells agent workers run in. It reads
-the token from `~/.config/claude-accounts` and keeps the read out of xtrace; see
+the token from `~/.config/claude-accounts` (a mode-600 file, or nothing is
+exported) and keeps the read out of xtrace; see
 [Claude account switching](#claude-account-switching).
 
 #### Agent settings
@@ -591,7 +593,8 @@ its live-primary guard and resumes the newest session of that home by id with
 the active account. `ai-acct exec --account NAME CMD...` binds a named account
 to the child instead of following the selector, which is how the tmux launcher
 starts Firstmate; once that pane exists the launcher also selects the account so
-crews follow it.
+crews follow it. Zsh shells started under `--account` keep the bound token: the
+command marks it with `AI_ACCT_BOUND`, and `.zshenv` leaves a marked token alone.
 
 `ai-acct list --quota` adds compact quota bars. Quota readings are cached;
 older readings show their age and missing readings show an explicit unknown or
@@ -651,7 +654,9 @@ SSH_CONFIG=~/.ssh/config.work show /path/to/file
 
 Hosts come from non-wildcard aliases on `Host` lines in `~/.ssh/config`.
 `Include` directives are not followed. Both helpers prompt when multiple hosts
-match. `download` defaults to the remote basename in the current directory.
+match. The search uses SSH batch mode, so only hosts that sign in without a
+password or passphrase prompt (a key in the agent or an unencrypted key) are
+found. `download` defaults to the remote basename in the current directory.
 `SSH_CONFIG` selects the configuration for discovery and all connections,
 including SSHFS and rsync. Quote its value when the config path contains spaces.
 `download` requires Python 3 to resolve destinations that do not exist yet.
@@ -659,9 +664,11 @@ including SSHFS and rsync. Quote its value when the config path contains spaces.
 Both helpers support macOS's stock Bash 3.2. `show` uses macOS `open` for files
 and directories; on Linux it keeps the file-type-specific application choices.
 
-`show` schedules an unmount after ten minutes. The mount path is
-`/tmp/mnt_show_<host>` with `@` and `.` replaced by `_`; to unmount early, use
-`fusermount3 -u` on Linux or `umount` on macOS with that path. Failures are logged to
+`show` schedules an unmount after ten minutes; a later `show` on the same host
+restarts the ten minutes. The mount path is `$XDG_RUNTIME_DIR/show/<host>`
+(`~/.cache/show/<host>` without a runtime directory) with `@` and `.` in the host
+replaced by `_`; to unmount early, use `fusermount3 -u` on Linux or `umount` on
+macOS with that path. Failures are logged to
 `${TMPDIR:-/tmp}/show-unmount.log`.
 
 ### Standalone installers
@@ -670,7 +677,7 @@ The supported way to provision servers is
 [workflow](https://github.com/anhtt20172948/workflow), which owns tool installs
 and shell setup. These standalone helpers remain in `.local/bin`:
 
-- `install_zsh`: builds ncurses and zsh into `~/.local` and updates
+- `install_zsh`: builds pinned, checksummed ncurses and zsh into `~/.local` and updates
   `~/.bash_profile` to launch zsh in interactive shells.
 - `install_neovim`: builds a selected Neovim version into `~/.local` and adds
   environment settings to `~/.zshrc` when needed.

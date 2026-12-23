@@ -126,16 +126,24 @@ fi
 cd "${BUILD_DIR}"
 
 echo "==> Fetching tags from git..."
-git fetch --tags --quiet
+# Upstream moves the nightly and stable tags; without --force a re-run aborts.
+git fetch --force --tags --quiet
+
+# A branch name means the fetched branch: the local one is never updated.
+CHECKOUT_REF="${NVIM_VERSION}"
+if ! git rev-parse --verify --quiet "refs/tags/${NVIM_VERSION}" >/dev/null &&
+    git rev-parse --verify --quiet "refs/remotes/origin/${NVIM_VERSION}" >/dev/null; then
+    CHECKOUT_REF="origin/${NVIM_VERSION}"
+fi
 
 # Check the version exists in git
-if ! git rev-parse --verify --quiet "${NVIM_VERSION}^{commit}" >/dev/null; then
+if ! git rev-parse --verify --quiet "${CHECKOUT_REF}^{commit}" >/dev/null; then
     echo "❌ ERROR: version/tag/branch '${NVIM_VERSION}' does NOT exist in git!"
     exit 1
 fi
 
 echo "==> Switching to version: ${NVIM_VERSION}"
-git checkout "${NVIM_VERSION}"
+git checkout "${CHECKOUT_REF}"
 
 ###############################################################################
 # Environment
@@ -145,7 +153,8 @@ mkdir -p "${PREFIX}"
 
 export PATH="${PREFIX}/bin:${PATH}"
 export PKG_CONFIG_PATH="${PREFIX}/lib/pkgconfig:${PREFIX}/share/pkgconfig:${PKG_CONFIG_PATH:-}"
-export LD_LIBRARY_PATH="${PREFIX}/lib:${LD_LIBRARY_PATH:-}"
+# An empty entry in LD_LIBRARY_PATH means the current directory.
+export LD_LIBRARY_PATH="${PREFIX}/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export CMAKE_PREFIX_PATH="${PREFIX}:${CMAKE_PREFIX_PATH:-}"
 
 ###############################################################################
@@ -161,7 +170,7 @@ make deps \
     CMAKE_BUILD_TYPE=Release \
     CMAKE_INSTALL_PREFIX="${PREFIX}" \
     DEPS_CMAKE_FLAGS="-DCMAKE_INSTALL_PREFIX=${PREFIX}" \
-    -j${JOBS}
+    -j"${JOBS}"
 
 ###############################################################################
 # Build & Install Neovim
@@ -172,7 +181,7 @@ make \
     CMAKE_BUILD_TYPE=Release \
     CMAKE_INSTALL_PREFIX="${PREFIX}" \
     DEPS_CMAKE_FLAGS="-DCMAKE_INSTALL_PREFIX=${PREFIX}" \
-    -j${JOBS}
+    -j"${JOBS}"
 
 echo "==> Installing into ${PREFIX}..."
 make install
@@ -187,7 +196,7 @@ if ! grep -q '.local/bin' "${HOME}/.zshrc" 2>/dev/null; then
 cat <<EOF >> "${HOME}/.zshrc"
 
 export PATH="\$HOME/.local/bin:\$PATH"
-export LD_LIBRARY_PATH="\$HOME/.local/lib:\$LD_LIBRARY_PATH"
+export LD_LIBRARY_PATH="\$HOME/.local/lib\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}"
 export PKG_CONFIG_PATH="\$HOME/.local/lib/pkgconfig:\$PKG_CONFIG_PATH"
 
 EOF

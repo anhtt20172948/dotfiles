@@ -173,20 +173,25 @@ confirm() {
   esac
 }
 
-# Mount the parent read-write; root in the container validates it exists.
+# --mount, unlike -v, refuses a missing source instead of creating it as a
+# root-owned directory, and takes a ':' in the path. Its value is one CSV record,
+# so the source field is quoted against ',' and '"'.
 # Values are passed through the environment, never spliced into the script.
 run() {
-  docker run --rm -v "$parent:/work" \
+  local src=${parent//\"/\"\"}
+  docker run --rm --mount "type=bind,\"src=$src\",dst=/work" \
     -e DRF_LEAF="$leaf" -e DRF_OWNER="$owner" -e DRF_MODE="$mode" \
     -e DRF_CONTENT="$content" -e DRF_R="$([ "$recursive" = 1 ] && echo -R)" \
     "$IMAGE" sh -euc '
-      [ -d /work ] || { echo "error: parent directory does not exist on the host" >&2; exit 1; }
+      [ -d /work ] || { echo "error: parent is not a directory on the host" >&2; exit 1; }
       p="/work/$DRF_LEAF"
       '"$1"
 }
 
 confirm
 
+# The single-quoted scripts are expanded by the container's shell, never the host's.
+# shellcheck disable=SC2016
 case "$op" in
   mkdir)
     run 'mkdir -p "$p"

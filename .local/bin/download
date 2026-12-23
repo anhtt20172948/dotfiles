@@ -149,7 +149,9 @@ for i in "${!SERVERS[@]}"; do
   (
     # printf %q so a path containing quotes, $ or backticks is not evaluated
     # by the remote shell.
-    if ssh "${SSH_CONFIG_ARGS[@]}" -o ConnectTimeout=3 -o LogLevel=ERROR "$SERVER" \
+    # BatchMode: parallel probes share one terminal, so a password or host-key
+    # prompt would interleave with the others and hang.
+    if ssh "${SSH_CONFIG_ARGS[@]}" -o BatchMode=yes -o ConnectTimeout=3 -o LogLevel=ERROR "$SERVER" \
          "test -e $(printf '%q' "$REMOTE_PATH")" 2>/dev/null; then
       echo "$SERVER" > "$TEMP_DIR/$i"
     fi
@@ -246,6 +248,16 @@ else
   RSYNC_PROGRESS_OPTS=("--progress")
 fi
 
+# rsync 3.2.4+ protects the remote path from the remote shell itself, and quoting
+# it again would corrupt it. Older rsync and macOS openrsync pass it to that
+# shell as typed, so it is quoted here.
+unset RSYNC_OLD_ARGS
+if rsync --old-args --version >/dev/null 2>&1; then
+  RSYNC_REMOTE_PATH=$REMOTE_PATH
+else
+  RSYNC_REMOTE_PATH=$QPATH
+fi
+
 # Helper to run rsync with chosen progress option and minimal noise
 run_rsync() {
   local src="$1" dest="$2"
@@ -264,14 +276,14 @@ run_rsync() {
 # saw 0 and its error branch was unreachable.
 if [[ "$IS_DIR" == "1" ]]; then
   # Download directory recursively with progress
-  if ! run_rsync "$FOUND_SERVER:$REMOTE_PATH/" "$LOCAL_PATH/"; then
+  if ! run_rsync "$FOUND_SERVER:$RSYNC_REMOTE_PATH/" "$LOCAL_PATH/"; then
     print_separator
     print_error "Download failed"
     exit 1
   fi
 else
   # Download single file with progress using rsync
-  if ! run_rsync "$FOUND_SERVER:$REMOTE_PATH" "$LOCAL_PATH"; then
+  if ! run_rsync "$FOUND_SERVER:$RSYNC_REMOTE_PATH" "$LOCAL_PATH"; then
     print_separator
     print_error "Download failed"
     exit 1

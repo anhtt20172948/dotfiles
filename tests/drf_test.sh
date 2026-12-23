@@ -2,7 +2,9 @@
 # drf must never reach docker for a path that selects the mounted directory
 # itself ("/." or an empty operand) or climbs out of it (a last part of ".."):
 # with "/" mounted that is chown/chmod -R on the host root. A name made only of
-# newlines is a real leaf and must reach docker with its exact bytes.
+# newlines is a real leaf and must reach docker with its exact bytes. The parent
+# is bound with --mount, which never creates a missing source as -v does, and a
+# ':', ',' or '"' in it must not change what gets mounted (DOTF-2 findings).
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 DRF="$ROOT/.local/bin/drf"
@@ -49,25 +51,29 @@ cd "$tmp"
 # Bash 3.2 (stock macOS): no mapfile, no negative indices.
 expect_target() { # mount, leaf, drf arguments
 	local mount=$1 leaf=$2; shift 2
-	local n=0 calls=0 rec_mount="" rec_leaf="" last="" r
+	local n=0 calls=0 rec_flag="" rec_mount="" rec_leaf="" last="" r
 	: >"$DRF_TEST_LOG"
 	"$DRF" "$@" >/dev/null
-	# record layout: run --rm -v MOUNT:/work -e DRF_LEAF=LEAF ... --call--
+	# record layout: run --rm --mount SPEC -e DRF_LEAF=LEAF ... --call--
 	while IFS= read -r -d '' r; do
+		[ "$n" = 2 ] && rec_flag=$r
 		[ "$n" = 3 ] && rec_mount=$r
 		[ "$n" = 5 ] && rec_leaf=$r
 		[ "$r" = "--call--" ] && calls=$((calls + 1))
 		last=$r
 		n=$((n + 1))
 	done <"$DRF_TEST_LOG"
-	if [ "$rec_mount" != "$mount:/work" ] || [ "$rec_leaf" != "DRF_LEAF=$leaf" ] ||
+	# --mount reads one CSV record: the source field is quoted, its quotes doubled.
+	local want="type=bind,\"src=${mount//\"/\"\"}\",dst=/work"
+	if [ "$rec_flag" != --mount ] || [ "$rec_mount" != "$want" ] || [ "$rec_leaf" != "DRF_LEAF=$leaf" ] ||
 		[ "$calls" != 1 ] || [ "$last" != "--call--" ]; then
-		echo "FAIL: drf $* -> mount '$rec_mount' leaf '$rec_leaf' calls $calls, wanted '$mount:/work' 'DRF_LEAF=$leaf' once" >&2
+		echo "FAIL: drf $* -> mount '$rec_mount' leaf '$rec_leaf' calls $calls, wanted '$want' 'DRF_LEAF=$leaf' once" >&2
 		fail=1
 	fi
 }
 expect_target /tmp drf-test-ok chmod --mode 0755 --yes /tmp/drf-test-ok
 expect_target / opt chmod --mode 0755 --yes /opt
 expect_target / "$nl" chmod --mode 0755 --yes "/$nl"
+expect_target '/srv/a:b,c "d"' f mkfile --yes '/srv/a:b,c "d"/f'
 [ "$fail" = 0 ] && echo "drf_test: ok"
 exit "$fail"

@@ -14,7 +14,7 @@ REAL_RSYNC = shutil.which("rsync")
 
 # External effects are recorded as argv arrays. SSH never reaches the network.
 STUB = r'''#!/usr/bin/env python3
-import json, os, pathlib, subprocess, sys
+import json, os, pathlib, subprocess, sys, time
 name = pathlib.Path(sys.argv[0]).name
 args = sys.argv[1:]
 with open(os.environ["CALLS"], "a") as log:
@@ -28,6 +28,10 @@ elif name == "ssh":
         sys.exit(1)
     if os.environ.get("MISSING"):
         sys.exit(1)
+    if os.environ.get("SERVE") and args[-1:] != [] and "rsync" in args:
+        # Like sshd: the words after the host run through the remote shell.
+        command = args[args.index(os.environ["SERVE"]) + 1:]
+        sys.exit(subprocess.call(["/bin/sh", "-c", " ".join(command)]))
     if args[-1].startswith("du "):
         print("4K")
     elif args[-1].startswith("test -d "):
@@ -51,7 +55,13 @@ elif name in ("fusermount3", "fusermount"):
     sys.exit(0 if os.environ.get("FUSE_SUCCESS", "1") == "1" else 1)
 elif name == "realpath":
     sys.exit("GNU realpath must not be needed")
+elif name == "sleep":
+    gate = os.environ.get("SLEEP_GATE")
+    while gate and not os.path.exists(gate):
+        time.sleep(0.01)
 elif name == "rsync":
+    if "--old-args" in args:
+        sys.exit(1)
     if "--version" in args:
         sys.exit(0 if os.environ.get("PROGRESS2", "1") == "1" else 1)
     sys.exit(int(os.environ.get("TRANSFER_FAIL", "0")))
@@ -88,14 +98,15 @@ class HelperTests(unittest.TestCase):
         self.calls.touch()
         bash_env = self.base / "bash-env"
         bash_env.write_text("enable -n mapfile 2>/dev/null || true\n")
-        self.mount = Path("/tmp/mnt_show_" + self.alias)
-        self.addCleanup(lambda: shutil.rmtree(self.mount, ignore_errors=True))
+        self.runtime = self.base / "runtime"
+        self.runtime.mkdir()
+        self.mount = self.runtime / "show" / self.alias
         self.env = dict(os.environ, PATH=str(self.bin) + ":" + os.environ["PATH"],
                         HOME=str(self.home), SSH_CONFIG=str(self.config),
                         CALLS=str(self.calls), PLATFORM="Linux",
                         REMOTE_PATH="/folder with spaces/a 'quoted' $(literal).txt",
                         MOUNT_POINT=str(self.mount), TMPDIR=str(self.base),
-                        BASH_ENV=str(bash_env))
+                        BASH_ENV=str(bash_env), XDG_RUNTIME_DIR=str(self.runtime))
         self.env.pop("REMOTE_HOSTS", None)
 
     def records(self, name):
@@ -112,6 +123,12 @@ class HelperTests(unittest.TestCase):
         else:
             self.assertNotEqual(result.returncode, 0, result.stdout)
         return result.stdout
+
+    def run_helper_detached(self, name, *args):
+        # The unmount timer outlives the script, so it must not hold a pipe open.
+        subprocess.run([str(ROOT / ".local/bin" / name), *args], env=self.env,
+                       cwd=self.base, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, timeout=10, check=True)
 
     def assert_config(self, args):
         self.assertIn("-F", args, args)
@@ -144,9 +161,16 @@ class HelperTests(unittest.TestCase):
                 shell = subprocess.run(["/bin/sh", "-c", probe.replace("test -e ", "printf '%s' ", 1)],
                                        capture_output=True, text=True)
                 self.assertEqual(shell.stdout, self.env["REMOTE_PATH"])
+                self.assertIn("BatchMode=yes", connections[0])
                 transfer = self.records("rsync")[-1]
                 self.assertIn("--progress", transfer)
-                self.assertEqual(transfer[-2], self.alias + ":" + self.env["REMOTE_PATH"]
+                # This stand-in rsync lacks --old-args, so like an old one it hands
+                # the path to the remote shell, which must read it back as data.
+                host, remote = transfer[-2].split(":", 1)
+                self.assertEqual(host, self.alias)
+                shell = subprocess.run(["/bin/sh", "-c", "printf '%s' " + remote],
+                                       capture_output=True, text=True)
+                self.assertEqual(shell.stdout, self.env["REMOTE_PATH"]
                                  + ("/" if is_dir == "1" else ""))
                 self.assertEqual(transfer[-1], str(self.base / "missing parent/destination with spaces")
                                  + ("/" if is_dir == "1" else ""))
@@ -175,6 +199,8 @@ class HelperTests(unittest.TestCase):
                     self.env.update(PLATFORM=platform, IS_DIR=is_dir, FUSE_SUCCESS="0")
                     self.run_helper("show", self.env["REMOTE_PATH"])
                     self.assertEqual(len(self.records("ssh")), 1)
+                    self.assertIn("BatchMode=yes", self.records("ssh")[0])
+                    self.assertEqual(self.mount.parent.stat().st_mode & 0o777, 0o700)
                     self.assert_config(self.records("ssh")[0])
                     self.assert_config(self.records("sshfs")[0])
                     opener = "open" if platform == "Darwin" else "xdg-open"
@@ -190,13 +216,54 @@ class HelperTests(unittest.TestCase):
 
     def test_show_reuses_darwin_mount_and_opens_code_with_default_app(self):
         self.env.update(PLATFORM="Darwin", MOUNTED="1", REMOTE_PATH="/sample.py")
-        self.mount.mkdir()
+        self.mount.mkdir(parents=True)
         (self.mount / "sample.py").write_text("print('hello')")
         self.run_helper("show", "/sample.py")
         self.assertEqual(self.wait_for("open"), [[str(self.mount / "sample.py")]])
         self.wait_for("umount")
         self.assertFalse(self.records("sshfs"))
         self.assertFalse(self.records("kitty"))
+
+    def test_show_timer_of_an_earlier_run_leaves_a_reused_mount(self):
+        # DOTF-2: one run's ten-minute timer must not unmount what a later run uses.
+        first, second = self.base / "first-timer", self.base / "second-timer"
+        self.env["SLEEP_GATE"] = str(first)
+        self.run_helper_detached("show", self.env["REMOTE_PATH"])
+        self.wait_for("sleep")
+        self.env["SLEEP_GATE"] = str(second)
+        self.env["MOUNTED"] = "1"
+        self.run_helper_detached("show", self.env["REMOTE_PATH"])
+        deadline = time.monotonic() + 5
+        while len(self.records("sleep")) < 2 and time.monotonic() < deadline:
+            time.sleep(0.01)
+        first.touch()
+        time.sleep(1)
+        self.assertFalse(self.records("fusermount3"))
+        second.touch()
+        self.assertEqual(self.wait_for("fusermount3"), [["-u", str(self.mount)]])
+
+    def test_download_transfers_shell_metacharacters_with_real_rsync(self):
+        # DOTF-2: the remote path reaches the remote shell as data, both with an
+        # rsync that protects it and with one that needs the helper to quote it.
+        (self.bin / "rsync").unlink()
+        remote = self.base / "remote files" / "a 'quoted' $(touch executed) `id`;x.txt"
+        remote.parent.mkdir()
+        remote.write_text("payload")
+        self.env.update(SERVE=self.alias, REMOTE_PATH=str(remote))
+        old = subprocess.run([REAL_RSYNC, "--old-args", "--version"],
+                             capture_output=True).returncode == 0
+        for label in ("installed", "old") if old else ("installed",):
+            with self.subTest(rsync=label):
+                if label == "old":
+                    # Refuse the probe and behave as before 3.2.4 for the transfer.
+                    (self.bin / "rsync").write_text(
+                        '#!/bin/sh\n[ "$1" != --old-args ] || exit 1\n'
+                        'exec ' + REAL_RSYNC + ' --old-args "$@"\n')
+                    (self.bin / "rsync").chmod(0o755)
+                target = self.base / (label + ".txt")
+                self.run_helper("download", str(remote), str(target))
+                self.assertEqual(target.read_text(), "payload")
+                self.assertFalse((self.base / "executed").exists())
 
     def test_failures_do_not_open_or_transfer(self):
         self.env["MISSING"] = "1"
