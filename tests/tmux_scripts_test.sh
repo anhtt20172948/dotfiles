@@ -123,11 +123,13 @@ cat >"$TMP/date" <<DATE
 exec $real_date "\$@"
 DATE
 chmod +x "$TMP/date"
-# eval, not source <(...): bash 3.2 sources nothing from a pipe.
+# Extracted to a file first: inside "$(...)" bash 3.2 brace-expands the pattern.
+sed -n '/^prune_stale_sessions() {$/,/^}$/p' "$SCRIPTS/persistent-ai.sh" >"$TMP/prune.sh"
+# shellcheck disable=SC2016 # the inner shell expands these
 PATH="$TMP:$PATH" AI_POPUP_TTL_DAYS=1 bash -c '
-  eval "$(sed -n "/^prune_stale_sessions() {$/,/^}$/p" "$1")"
+  source "$1"
   server_name=agents
-  prune_stale_sessions' test "$SCRIPTS/persistent-ai.sh"
+  prune_stale_sessions' test "$TMP/prune.sh"
 if ag has-session -t '=idle' 2>/dev/null; then fail "a silent stale session survived pruning"; fi
 ag has-session -t '=busy' 2>/dev/null || fail "pruning killed a detached session that was still printing"
 
