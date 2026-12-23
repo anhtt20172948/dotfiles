@@ -5,6 +5,8 @@ return {
 		-- At startup, so its compiled parsers are on the runtimepath before the
 		-- first file buffer: picker previews and LSP hover floats use them too.
 		lazy = false,
+		-- The last master-branch API. The `main` rewrite needs Neovim 0.12 and the tree-sitter CLI,
+		-- and this config runs on 0.11 (.github/ci-tools.txt), so both move together.
 		commit = "cf12346a3414fa1b06af75c79faebe7f76df080a",
 		opts = {
 			ensure_installed = {

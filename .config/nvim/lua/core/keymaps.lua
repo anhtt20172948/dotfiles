@@ -4,9 +4,6 @@ map("n", "<C-s>", "<cmd>w<CR>", { desc = "general save file" })
 map("n", "<C-c>", "<cmd>%y+<CR>", { desc = "general copy whole file" })
 map("n", "<Esc>", "<cmd>noh<CR>", { desc = "general clear highlights" })
 
--- Toggle Term
-map("n", "<C-q>", ":Lspsaga term_toggle<cr>", { desc = "Floating Terminal", noremap = true, silent = true })
-
 -- Move selected lines up/down (keeps selection, re-indents)
 map("v", "J", ":m '>+1<CR>gv=gv", { desc = "Move selection down", silent = true })
 map("v", "K", ":m '<-2<CR>gv=gv", { desc = "Move selection up", silent = true })

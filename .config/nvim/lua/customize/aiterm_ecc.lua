@@ -178,50 +178,6 @@ function M.commands(tool, cwd)
 	return cmds
 end
 
--- Skill directories the TOOL ACTUALLY READS. Unlike commands, skills are guidance docs and can
--- apply to a piece of code, while commands are repo-level workflows (see M.command_list).
---   codex: $CODEX_HOME/skills, default ~/.codex/skills - the source is codex's own
---   `skill-creator` skill ("default to $CODEX_HOME/skills ... so the skill is
---   auto-discovered"). ~/.agents/skills is NOT probed as ECC's README says: codex does
---   not read that dir, and listing what the tool cannot see is exactly the "advertise a
---   nonexistent command" failure this whole plugin avoids. codex's built-in skills sit one
---   level deeper in .system/, so they are scanned separately.
--- Returns a list of { dir, scope }. cwd (optional) -> prepend the repo's LOCAL skill dirs
--- (scope="project"); omitted -> HOME only (scope="global"). Not recursive.
-local function skill_dirs(tool, cwd)
-	local home_dirs
-	if tool == "claude" then
-		home_dirs = { home(".claude/skills") }
-	elseif tool == "opencode" then
-		-- ~/.opencode/skills: ECC writes here. ~/.config/opencode/skills: the vercel skills
-		-- CLI (`npx skills add -a opencode -g`) writes here -> scan both.
-		home_dirs = { home(".opencode/skills"), config_home() .. "/opencode/skills" }
-	elseif tool == "codex" then
-		home_dirs = { home(".codex/skills"), home(".codex/skills/.system") }
-	else
-		return {}
-	end
-	-- Project: the tool's path + `.agents/skills` (the vercel skills CLI writes codex/opencode
-	-- LOCAL skills to <cwd>/.agents/skills).
-	local proj = ({
-		claude = cwd and { cwd .. "/.claude/skills" } or {},
-		opencode = cwd and { cwd .. "/.opencode/skills", cwd .. "/.agents/skills" } or {},
-		codex = cwd and { cwd .. "/.codex/skills", cwd .. "/.agents/skills" } or {},
-	})[tool] or {}
-	local out = {}
-	for _, d in ipairs(proj) do
-		out[#out + 1] = { dir = d, scope = "project" }
-	end
-	for _, d in ipairs(home_dirs) do
-		out[#out + 1] = { dir = d, scope = "global" }
-	end
-	-- ~/.agents/skills: the "universal" dir the vercel skills CLI often writes to, but
-	-- claude/codex/opencode do NOT read it. Listed LAST -> dedup by name keeps the copy in the
-	-- tool's real dir first, so a skill shows scope="shared" only while NOT activated in the tool.
-	out[#out + 1] = { dir = vim.fn.expand("~/.agents/skills"), scope = "shared" }
-	return out
-end
-
 -- Files ECC wrote for this tool, from install-state. This is the AUTHORITATIVE trace of
 -- which skills are ECC's: frontmatter `metadata.origin: ECC` is NOT enough - for claude alone
 -- 13/44 skills lack that tag yet are ECC's (ecc-guide, santa-method, repo-scan...).
@@ -254,7 +210,8 @@ local ORIGIN_ORDER = { project = 0, ecc = 1, builtin = 2, user = 3, shared = 4 }
 ---@param cwd? string
 ---@return { name: string, desc: string, hint: string|nil, path: string, origin: string }[]
 function M.skill_list(tool, cwd)
-	local dirs = skill_dirs(tool, cwd)
+	-- Skills are guidance docs that apply to a piece of code, commands are repo-level workflows.
+	local dirs = require("customize.aiterm_skills").read_dirs(tool, cwd)
 	local sig = signature(dirs) -- dirs already have .dir -> used directly
 	local c = skill_cache[tool]
 	if c and c.sig == sig then

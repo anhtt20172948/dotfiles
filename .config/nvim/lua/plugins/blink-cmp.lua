@@ -7,11 +7,8 @@ return {
 	version = "1.*",
 	dependencies = {
 		"xzbdmw/colorful-menu.nvim",
-		"moyiz/blink-emoji.nvim",
-		"Kaiser-Yang/blink-cmp-dictionary",
 		"L3MON4D3/LuaSnip",
 		"kristijanhusak/vim-dadbod-completion",
-		"fang2hou/blink-copilot",
 		"onsails/lspkind.nvim",
 		"rafamadriz/friendly-snippets",
 	},
@@ -36,24 +33,6 @@ return {
 		opts.sources = vim.tbl_deep_extend("force", opts.sources or {}, {
 			default = { "lsp", "path", "snippets", "buffer", "dadbod" },
 			providers = {
-				copilot = {
-					name = "copilot",
-					module = "blink-copilot",
-					score_offset = 100,
-					async = true,
-					opts = {
-						max_completions = 3,
-						max_attempts = 4,
-						kind_name = "Copilot", ---@type string | false
-						kind_icon = " ", ---@type string | false
-						kind_hl = false, ---@type string | false
-						debounce = 200, ---@type integer | false
-						auto_refresh = {
-							backward = true,
-							forward = true,
-						},
-					},
-				},
 				lsp = {
 					name = "lsp",
 					enabled = true,
@@ -142,55 +121,6 @@ return {
 					module = "vim_dadbod_completion.blink",
 					min_keyword_length = 2,
 					score_offset = 85, -- the higher the number, the higher the priority
-				},
-				-- https://github.com/moyiz/blink-emoji.nvim
-				emoji = {
-					module = "blink-emoji",
-					name = "Emoji",
-					score_offset = 93, -- the higher the number, the higher the priority
-					min_keyword_length = 2,
-					opts = { insert = true }, -- Insert emoji (default) or complete its name
-				},
-				-- https://github.com/Kaiser-Yang/blink-cmp-dictionary
-				-- In macOS to get started with a dictionary:
-				-- cp /usr/share/dict/words ~/github/dotfiles-latest/dictionaries/words.txt
-				--
-				-- NOTE: For the word definitions make sure "wn" is installed
-				-- brew install wordnet
-				dictionary = {
-					module = "blink-cmp-dictionary",
-					name = "Dict",
-					score_offset = 20, -- the higher the number, the higher the priority
-					-- https://github.com/Kaiser-Yang/blink-cmp-dictionary/issues/2
-					enabled = true,
-					max_items = 8,
-					min_keyword_length = 1,
-					opts = {
-						-- -- The dictionary by default now uses fzf, make sure to have it
-						-- -- installed
-						-- -- https://github.com/Kaiser-Yang/blink-cmp-dictionary/issues/2
-						--
-						-- Do not specify a file, just the path, and in the path you need to
-						-- have your .txt files
-						-- dictionary_directories = { vim.fn.expand("~/github/dotfiles-latest/dictionaries") },
-						-- Notice I'm also adding the words I add to the spell dictionary
-						dictionary_files = {
-							vim.fn.expand("~/.config/nvim/dictionary/words.txt"),
-						},
-						-- --  NOTE: To disable the definitions uncomment this section below
-						--
-						-- separate_output = function(output)
-						--   local items = {}
-						--   for line in output:gmatch("[^\r\n]+") do
-						--     table.insert(items, {
-						--       label = line,
-						--       insert_text = line,
-						--       documentation = nil,
-						--     })
-						--   end
-						--   return items
-						-- end,
-					},
 				},
 			},
 		})
