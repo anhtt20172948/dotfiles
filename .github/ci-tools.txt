@@ -4,8 +4,10 @@
 # .github/renovate.json5) bumps the tag and sha256 of each line together.
 #
 # tool       platform      repository             tag      sha256                                                            asset                                       bin
-nvim         linux-x64     neovim/neovim          v0.11.7  38a7c6317f94503841096c00e8fde05ef04b9472fc9d7d62b6e033cecd6f7991  nvim-linux-x86_64.tar.gz                    nvim-linux-x86_64/bin/nvim
-nvim         macos-arm64   neovim/neovim          v0.11.7  9c84686ce84bbab725ff3d88ca3ac1d6da5a72128b68d9dd8094e34d4049a126  nvim-macos-arm64.tar.gz                     nvim-macos-arm64/bin/nvim
+nvim         linux-x64     neovim/neovim          v0.12.7  bb488a65a18b75c4bf35f128ac91b962eab845ba0e89685f33609b70f6090a12  nvim-linux-x86_64.tar.gz                    nvim-linux-x86_64/bin/nvim
+nvim         macos-arm64   neovim/neovim          v0.12.7  465d836c7a5bf950f026c4f2debc4764f5699a26e56f431da098bcbbfeab2c70  nvim-macos-arm64.tar.gz                     nvim-macos-arm64/bin/nvim
+tree-sitter  linux-x64     tree-sitter/tree-sitter v0.26.13 c9c8bef027658d60249ca4fc0663578ceb2e2029346bb8702e091e20d7716475 tree-sitter-linux-x64.gz                    tree-sitter
+tree-sitter  macos-arm64   tree-sitter/tree-sitter v0.26.13 0a13c53d178d4cca22d2da220d5841c76cba0c39c220b789b64d752ae5d31864 tree-sitter-macos-arm64.gz                  tree-sitter
 shellcheck   linux-x64     koalaman/shellcheck    v0.11.0  8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198  shellcheck-{tag}.linux.x86_64.tar.xz        shellcheck-{tag}/shellcheck
 shellcheck   macos-arm64   koalaman/shellcheck    v0.11.0  56affdd8de5527894dca6dc3d7e0a99a873b0f004d7aabc30ae407d3f48b0a79  shellcheck-{tag}.darwin.aarch64.tar.xz      shellcheck-{tag}/shellcheck
 starship     linux-x64     starship/starship      v1.27.0  10c8eb4cb3b761d9bf59ea828444c2dab36c900b7d69a69e08814b286969df89  starship-x86_64-unknown-linux-musl.tar.gz   starship

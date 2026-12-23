@@ -10,7 +10,7 @@ fd|sharkdp/fd|v10.3.0|fd-v10.3.0-x86_64-unknown-linux-musl.tar.gz|fd-v10.3.0-aar
 fzf|junegunn/fzf|v0.75.0|fzf-0.75.0-linux_amd64.tar.gz|fzf-0.75.0-linux_arm64.tar.gz|fzf|yes
 bat|sharkdp/bat|v0.25.0|bat-v0.25.0-x86_64-unknown-linux-musl.tar.gz|bat-v0.25.0-aarch64-unknown-linux-gnu.tar.gz|bat|yes
 jq|jqlang/jq|jq-1.8.1|jq-linux-amd64|jq-linux-arm64|jq|yes
-neovim|neovim/neovim|v0.11.7|nvim-linux-x86_64.tar.gz|nvim-linux-arm64.tar.gz|nvim|no
+neovim|neovim/neovim|v0.12.7|nvim-linux-x86_64.tar.gz|nvim-linux-arm64.tar.gz|nvim|no
 lazygit|jesseduffield/lazygit|v0.66.3|lazygit_0.66.3_linux_x86_64.tar.gz|lazygit_0.66.3_linux_arm64.tar.gz|lazygit|yes
 eza|eza-community/eza|v0.23.4|eza_x86_64-unknown-linux-musl.tar.gz|eza_aarch64-unknown-linux-gnu.tar.gz|eza|yes
 zoxide|ajeetdsouza/zoxide|v0.9.8|zoxide-0.9.8-x86_64-unknown-linux-musl.tar.gz|zoxide-0.9.8-aarch64-unknown-linux-musl.tar.gz|zoxide|yes
@@ -33,8 +33,8 @@ bat-v0.25.0-x86_64-unknown-linux-musl.tar.gz|93f47d76abe328c402ef712e9ac92aa6d5b
 bat-v0.25.0-aarch64-unknown-linux-gnu.tar.gz|d155df218dc2d662da191e2dacddc71c90197b62ebe7e2923a659e5dd055d5cb
 jq-linux-amd64|020468de7539ce70ef1bceaf7cde2e8c4f2ca6c3afb84642aabc5c97d9fc2a0d
 jq-linux-arm64|6bc62f25981328edd3cfcfe6fe51b073f2d7e7710d7ef7fcdac28d4e384fc3d4
-nvim-linux-x86_64.tar.gz|38a7c6317f94503841096c00e8fde05ef04b9472fc9d7d62b6e033cecd6f7991
-nvim-linux-arm64.tar.gz|99bb3c53604e83ce18fc0b459e34cf1a5e212f4e5fbe2eb136b3c18092ae9905
+nvim-linux-x86_64.tar.gz|bb488a65a18b75c4bf35f128ac91b962eab845ba0e89685f33609b70f6090a12
+nvim-linux-arm64.tar.gz|30a7b798b35426f6d3197c6b780f6f3860125c14f8cc12d10df1d43e60aee4eb
 lazygit_0.66.3_linux_x86_64.tar.gz|0a23f429a95f0d09db298b3c291536d818de066aa5a85c255806f0490ff6656b
 lazygit_0.66.3_linux_arm64.tar.gz|ac0b48237f3d0283813e7154ec063237e519532feb0470c0881a1793ee78fd42
 eza_x86_64-unknown-linux-musl.tar.gz|d231bb3ee33b08c76279b5888845dceb7034d055c42bb9be46dbe0dae39394df

@@ -5,9 +5,9 @@ return {
 		-- At startup, so its compiled parsers are on the runtimepath before the
 		-- first file buffer: picker previews and LSP hover floats use them too.
 		lazy = false,
-		-- The last master-branch API. The `main` rewrite needs Neovim 0.12 and the tree-sitter CLI,
-		-- and this config runs on 0.11 (.github/ci-tools.txt), so both move together.
-		commit = "cf12346a3414fa1b06af75c79faebe7f76df080a",
+		-- The `main` branch needs Neovim 0.12 and tree-sitter-cli 0.26.1 or later,
+		-- so .github/ci-tools.txt and the workstation's Neovim move with this commit.
+		commit = "bd2f04e914c14758628908b07439165861055615",
 		opts = {
 			ensure_installed = {
 				"lua",
@@ -26,18 +26,18 @@ return {
 				"yaml",
 				"bash",
 			},
-
-			highlight = {
-				enable = true,
-			},
-
-			-- Pinned to a specific commit above, so parsers are frozen intentionally.
-			-- auto_install stays off to avoid fighting the pin; parsers are listed explicitly.
-			auto_install = false,
 		},
 
+		-- Parsers are listed explicitly and installed only through install(); the
+		-- plugin never installs one on its own. Highlighting is Neovim's, started per
+		-- buffer. A filetype with no parser is not an error, so the start is pcall'd.
 		config = function(_, opts)
-			require("nvim-treesitter.configs").setup(opts)
+			require("nvim-treesitter").install(opts.ensure_installed)
+			vim.api.nvim_create_autocmd("FileType", {
+				callback = function(args)
+					pcall(vim.treesitter.start, args.buf)
+				end,
+			})
 		end,
 	},
 }

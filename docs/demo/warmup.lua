@@ -10,13 +10,15 @@ local timeout_ms = (tonumber(vim.env.DEMO_WARMUP_TIMEOUT) or 600) * 1000
 local settle_ms = 5000
 
 local function parsers_ready()
-	local ok, configs = pcall(require, "nvim-treesitter.configs")
-	if not ok then
+	local ok, lazy_config = pcall(require, "lazy.core.config")
+	if not ok or not lazy_config.plugins["nvim-treesitter"] then
 		return true
 	end
-	local parsers = require("nvim-treesitter.parsers")
-	for _, lang in ipairs(configs.get_ensure_installed_parsers()) do
-		if not parsers.has_parser(lang) then
+	local spec = lazy_config.plugins["nvim-treesitter"]
+	local wanted = require("lazy.core.plugin").values(spec, "opts", false).ensure_installed
+	local installed = require("nvim-treesitter").get_installed("parsers")
+	for _, lang in ipairs(wanted) do
+		if not vim.list_contains(installed, lang) then
 			return false
 		end
 	end

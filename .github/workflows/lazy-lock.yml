@@ -32,7 +32,7 @@ jobs:
           persist-credentials: false
       - name: Install Neovim
         run: |
-          bash .github/install-ci-tools.sh "$RUNNER_TEMP/ci-bin" nvim
+          bash .github/install-ci-tools.sh "$RUNNER_TEMP/ci-bin" nvim tree-sitter
           echo "$RUNNER_TEMP/ci-bin" >> "$GITHUB_PATH"
       # The boot with fixtures open loads venv-selector (python), which reports
       # an error without fd; fd is a documented dependency of this setup.

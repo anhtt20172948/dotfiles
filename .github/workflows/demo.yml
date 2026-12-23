@@ -67,7 +67,7 @@ jobs:
       - name: Install Neovim, Starship, yazi, lazygit, delta, LuaLS, VHS and ttyd
         run: |
           bash .github/install-ci-tools.sh "$RUNNER_TEMP/ci-bin" \
-            nvim starship yazi lazygit delta luals vhs ttyd
+            nvim tree-sitter starship yazi lazygit delta luals vhs ttyd
           echo "$RUNNER_TEMP/ci-bin" >> "$GITHUB_PATH"
       # A FOSS Nerd Font for this render only. The workstation uses the patched
       # SFMono Nerd Font Complete family, which may not be redistributed.
