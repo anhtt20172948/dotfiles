@@ -53,6 +53,10 @@ const FIGHTERS: Fighter[] = CHARACTERS.flatMap(character =>
   LEVELS.map(level => ({ character, form: FORMS[character][level] })),
 )
 
+// The longest a sweep drawing hundreds of frames may take: the kit stops a test
+// at 5 s, which a busy laptop needs for the drawing alone.
+const SWEEP_MS = 30_000
+
 const pixels = (grid: readonly string[], pixel: string) => grid.join('').split(pixel).length - 1
 
 test('the model picks the character: Opus Goku, Sonnet Vegeta, anything else kid Gohan', async () => {
@@ -147,7 +151,7 @@ test('six pixels make one sextant cell: its glyph lights them, in two colours at
   expect(clashes(['se', 'sp', 'ss'], colors, 'sextant')).toEqual([[0, 0]])
 })
 
-test('every fighter, form, pose and face fills its tier in either render, and mirrors', async () => {
+test('every fighter, form, pose and face fills its tier in either render, and mirrors', { timeoutMs: SWEEP_MS }, async () => {
   for (const render of RENDERS) {
     for (const fighter of FIGHTERS) {
       for (const pose of Object.keys(BODIES) as Pose[]) {
@@ -207,14 +211,15 @@ test('the sextant faces never mix three colours in a cell, whatever the mood', a
   }
 })
 
-test('the sextant aura glows and flickers without adding a third colour to any cell', async () => {
+test('the sextant aura glows and flickers without adding a third colour to any cell', { timeoutMs: SWEEP_MS }, async () => {
   for (const fighter of FIGHTERS) {
     for (const aura of ['calm', 'flare'] as const) {
       for (const tier of Object.keys(TIERS) as Tier[]) {
+        const seen = { ...STILL, pose: aura === 'flare' ? 'power' : 'stand', aura } as const
+        const colors = palette(fighter, seen)
+        // Only the aura moves with the tick.
+        const bare = clashes(frame(fighter, { ...seen, aura: 'none' }, 0, tier, 'sextant'), colors, 'sextant')
         for (let tick = 0; tick < 6; tick += 1) {
-          const seen = { ...STILL, pose: aura === 'flare' ? 'power' : 'stand', aura } as const
-          const colors = palette(fighter, seen)
-          const bare = clashes(frame(fighter, { ...seen, aura: 'none' }, tick, tier, 'sextant'), colors, 'sextant')
           const lit = clashes(frame(fighter, seen, tick, tier, 'sextant'), colors, 'sextant')
           expect({ fighter, aura, tier, tick, added: lit.filter(([x, y]) => !bare.some(([bx, by]) => bx === x && by === y)) }).toEqual(
             { fighter, aura, tier, tick, added: [] },
@@ -772,7 +777,7 @@ test('each character fires its own technique', async () => {
   expect(new Set(Object.values(TECHNIQUES).map(edge)).size).toBe(3)
 })
 
-test('the beam stays within the columns it is given, two colours a cell, either render', async () => {
+test('the beam stays within the columns it is given, two colours a cell, either render', { timeoutMs: SWEEP_MS }, async () => {
   const fighter = { character: 'goku', form: 'ssj2' } as const
   const seen = look('attack', 0)
   const colors = { ...palette(fighter, seen), ...beamPalette('kamehameha') }

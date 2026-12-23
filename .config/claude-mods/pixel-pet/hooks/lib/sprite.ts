@@ -129,14 +129,17 @@ const halfBlockAura = (grid: readonly string[], aura: Aura, tick: number, sparks
 // How many steps of `across` columns and `down` rows each pixel lies from the
 // fighter, up to `reach`; 0 beyond it, or on the fighter.
 const depths = (grid: readonly string[], reach: number, across: number, down: number): number[][] => {
-  const grow = (inside: readonly (readonly boolean[])[]) =>
-    inside.map((row, y) =>
-      row.map((_, x) =>
-        Array.from({ length: 2 * down + 1 }, (__, dy) => dy - down).some(dy =>
-          Array.from({ length: 2 * across + 1 }, (___, dx) => dx - across).some(dx => inside[y + dy]?.[x + dx] === true),
-        ),
-      ),
-    )
+  // Along each row first, then down the columns: testing each pixel's whole box
+  // instead takes most of a frame's time.
+  const grow = (inside: readonly (readonly boolean[])[]) => {
+    const widened = inside.map(row => row.map((_, x) => row.slice(Math.max(0, x - across), x + across + 1).includes(true)))
+
+    return widened.map((row, y) => {
+      const beside = widened.slice(Math.max(0, y - down), y + down + 1)
+
+      return row.map((_, x) => beside.some(other => other[x] === true))
+    })
+  }
   const solid = grid.map((row, y) => [...row].map((_, x) => isSolid(grid, x, y)))
   const rings = Array.from({ length: reach }).reduce<boolean[][][]>(
     reached => [...reached, grow(reached.at(-1) ?? solid)],
