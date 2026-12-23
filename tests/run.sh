@@ -19,12 +19,8 @@ cd "$ROOT"
 # The no-mistakes daemon does not read .zshrc: nvim (install_neovim) lives in ~/.local/bin.
 export PATH="$HOME/.local/bin:$PATH"
 
-# Scripts with pre-existing shellcheck findings that are not clean yet -> remove
-# from LINT_SKIP as they are fixed.
-LINT_SKIP=(
-	.local/bin/drf
-	.local/bin/install_neovim
-)
+# Scripts with shellcheck findings that cannot be fixed yet; list paths here.
+LINT_SKIP=()
 
 # Often only mason ships the linters, and they are not on PATH.
 # Prints the path of a linter from PATH or Mason's bin directory.
@@ -51,7 +47,8 @@ tracked() {
 
 is_skipped_lint_file() {
 	local target=$1 s
-	for s in "${LINT_SKIP[@]}"; do
+	# Bash below 4.4 (stock macOS) treats an empty array as unset under set -u.
+	for s in ${LINT_SKIP[@]+"${LINT_SKIP[@]}"}; do
 		[[ "$target" == "$s" ]] && return 0
 	done
 	return 1
